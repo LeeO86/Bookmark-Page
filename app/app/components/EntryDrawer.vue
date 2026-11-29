@@ -309,6 +309,31 @@ function addLink() {
   ]
 }
 
+// Copies a link, also a managed one, as a new editable link below it.
+function duplicateLink(index: number) {
+  const source = links.value[index]
+  if (!source) {
+    return
+  }
+  const labels = new Set(links.value.map((link) => link.label))
+  let label = `${source.label} copy`
+  for (let number = 2; labels.has(label); number += 1) {
+    label = `${source.label} copy ${number}`
+  }
+  const copy = [...links.value]
+  copy.splice(index + 1, 0, { ...source, label, isPrimary: false })
+  links.value = copy
+}
+
+function startLinkDrag(event: DragEvent, index: number) {
+  dragIndex.value = index
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    // Firefox only starts a drag when the transfer carries data.
+    event.dataTransfer.setData('text/plain', links.value[index]?.label ?? '')
+  }
+}
+
 function makePrimary(index: number) {
   links.value = links.value.map((link, linkIndex) => ({ ...link, isPrimary: linkIndex === index }))
 }
@@ -671,7 +696,8 @@ function diffText(diff: Record<string, unknown>): string {
               v-model="iconQuery"
               class="flex-1"
               placeholder="Search icons"
-              :disabled="locked('iconRef')"
+              :readonly="locked('iconRef')"
+              :variant="locked('iconRef') ? 'soft' : 'outline'"
             />
             <UButton type="button" size="sm" color="neutral" variant="outline" @click="searchIcons"
               >Search</UButton
@@ -700,7 +726,8 @@ function diffText(diff: Record<string, unknown>): string {
           <UFormField name="name" label="Name">
             <UInput
               v-model="name"
-              :disabled="locked('name')"
+              :readonly="locked('name')"
+              :variant="locked('name') ? 'soft' : 'outline'"
               class="w-full"
               data-testid="entry-name"
             />
@@ -708,7 +735,8 @@ function diffText(diff: Record<string, unknown>): string {
           <UFormField name="host" label="Host">
             <UInput
               v-model="host"
-              :disabled="locked('host')"
+              :readonly="locked('host')"
+              :variant="locked('host') ? 'soft' : 'outline'"
               class="w-full"
               data-testid="entry-host"
             />
@@ -716,7 +744,8 @@ function diffText(diff: Record<string, unknown>): string {
           <UFormField name="description" label="Description">
             <UTextarea
               v-model="description"
-              :disabled="locked('description')"
+              :readonly="locked('description')"
+              :variant="locked('description') ? 'soft' : 'outline'"
               :rows="3"
               class="w-full"
             />
@@ -731,7 +760,8 @@ function diffText(diff: Record<string, unknown>): string {
             >
               <UInput
                 v-model="faviconUrl"
-                :disabled="locked('faviconUrl')"
+                :readonly="locked('faviconUrl')"
+                :variant="locked('faviconUrl') ? 'soft' : 'outline'"
                 placeholder="/assets/device-icon.png or https://device.example/icon.svg"
                 class="w-full"
                 data-testid="entry-favicon-url"
@@ -740,7 +770,13 @@ function diffText(diff: Record<string, unknown>): string {
           </details>
         </UForm>
         <UFormField label="Manual sort">
-          <UInput v-model.number="sort" type="number" :disabled="locked('sort')" class="w-full" />
+          <UInput
+            v-model.number="sort"
+            type="number"
+            :readonly="locked('sort')"
+            :variant="locked('sort') ? 'soft' : 'outline'"
+            class="w-full"
+          />
         </UFormField>
 
         <div>
@@ -796,15 +832,24 @@ function diffText(diff: Record<string, unknown>): string {
             v-for="(link, index) in links"
             :key="index"
             class="mb-2 space-y-1 rounded border border-default p-2"
-            draggable="true"
-            @dragstart="dragIndex = index"
             @dragover.prevent
             @drop.prevent="onDrop(index)"
           >
             <div class="flex gap-1">
+              <button
+                type="button"
+                class="cursor-grab px-1 text-muted"
+                aria-label="Drag to reorder the link"
+                title="Drag to reorder"
+                draggable="true"
+                @dragstart="startLinkDrag($event, index)"
+              >
+                ⋮⋮
+              </button>
               <UInput
                 v-model="link.label"
-                :disabled="locked(`links:${link.label}`)"
+                :readonly="locked(`links:${link.label}`)"
+                :variant="locked(`links:${link.label}`) ? 'soft' : 'outline'"
                 class="flex-1"
                 placeholder="Label"
               />
@@ -818,7 +863,8 @@ function diffText(diff: Record<string, unknown>): string {
             </div>
             <UInput
               v-model="link.urlTemplate"
-              :disabled="locked(`links:${link.label}`)"
+              :readonly="locked(`links:${link.label}`)"
+              :variant="locked(`links:${link.label}`) ? 'soft' : 'outline'"
               class="w-full"
               placeholder="URL template"
             />
@@ -835,6 +881,14 @@ function diffText(diff: Record<string, unknown>): string {
               </label>
               <button type="button" class="text-xs" @click="moveLink(index, -1)">Up</button>
               <button type="button" class="text-xs" @click="moveLink(index, 1)">Down</button>
+              <button
+                type="button"
+                class="text-xs"
+                :disabled="!editable"
+                @click="duplicateLink(index)"
+              >
+                Duplicate
+              </button>
               <button
                 v-if="!locked(`links:${link.label}`)"
                 type="button"
@@ -855,7 +909,8 @@ function diffText(diff: Record<string, unknown>): string {
               <UInput
                 v-model="field.value"
                 :type="field.masked ? 'password' : 'text'"
-                :disabled="locked(`fields:${field.key}`)"
+                :readonly="locked(`fields:${field.key}`)"
+                :variant="locked(`fields:${field.key}`) ? 'soft' : 'outline'"
                 class="w-full"
                 @input="field.dirty = true"
               />
@@ -914,7 +969,8 @@ function diffText(diff: Record<string, unknown>): string {
             <div class="flex gap-1">
               <UInput
                 v-model="check.name"
-                :disabled="locked(`checks:${check.name}`)"
+                :readonly="locked(`checks:${check.name}`)"
+                :variant="locked(`checks:${check.name}`) ? 'soft' : 'outline'"
                 class="flex-1"
               />
               <select
@@ -1010,7 +1066,8 @@ function diffText(diff: Record<string, unknown>): string {
           >
             <UInput
               v-model="action.name"
-              :disabled="locked(`actions:${action.name}`)"
+              :readonly="locked(`actions:${action.name}`)"
+              :variant="locked(`actions:${action.name}`) ? 'soft' : 'outline'"
               class="w-full"
             />
             <div class="flex gap-1">
