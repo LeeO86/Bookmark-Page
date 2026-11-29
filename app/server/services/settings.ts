@@ -22,6 +22,7 @@ import { badRequest } from '../http/errors'
 const defaults = {
   site_title: 'Bookmark-Page',
   site_claim: '',
+  sign_in_hint: '',
   accent_colour: '#0f766e',
   accent_preset: 'custom' as AccentPreset,
   neutral_palette: 'slate' as NeutralPalette,
@@ -75,6 +76,7 @@ export function publicSettings(db: Db = getDatabase()) {
   return {
     siteTitle: values.site_title,
     siteClaim: values.site_claim,
+    signInHint: values.sign_in_hint,
     accentColour: presetSeed(storedPreset(values.accent_preset), String(values.accent_colour)),
     accentPreset: storedPreset(values.accent_preset),
     neutralPalette: storedNeutral(values.neutral_palette),
@@ -210,6 +212,7 @@ export function writeSettings(
   patch: Partial<{
     siteTitle: string
     siteClaim: string
+    signInHint: string
     accentColour: string
     faviconColour: string
     accentPreset: AccentPreset
@@ -230,6 +233,7 @@ export function writeSettings(
   const mapping: Record<string, SettingKey> = {
     siteTitle: 'site_title',
     siteClaim: 'site_claim',
+    signInHint: 'sign_in_hint',
     accentColour: 'accent_colour',
     accentPreset: 'accent_preset',
     neutralPalette: 'neutral_palette',

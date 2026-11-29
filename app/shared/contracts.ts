@@ -296,6 +296,8 @@ export const faviconWriteSchema = z.object({
 export const settingsPatchSchema = z.object({
   siteTitle: z.string().trim().min(1).max(200).optional(),
   siteClaim: z.string().max(500).optional(),
+  // Shown to visitors who are not signed in, next to the Sign in button.
+  signInHint: z.string().trim().max(300).optional(),
   accentColour: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)

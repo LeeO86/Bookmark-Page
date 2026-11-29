@@ -5,7 +5,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, expect, it, vi } from 'vitest'
-import { entryWriteSchema, filtersSyncSchema, syncBodySchema } from '../../shared/contracts'
+import {
+  entryPatchSchema,
+  entryWriteSchema,
+  filtersSyncSchema,
+  settingsPatchSchema,
+  syncBodySchema,
+} from '../../shared/contracts'
 import type { Actor } from '../../server/auth/permissions'
 import { parseRuntimeEnv } from '../../server/config/env'
 import { bootApplication } from '../../server/db/boot'
@@ -20,10 +26,10 @@ import {
   listFilters,
   replaceIcon,
 } from '../../server/services/catalog'
-import { createEntry, getEntry, listEntries } from '../../server/services/entries'
+import { createEntry, getEntry, listEntries, updateEntry } from '../../server/services/entries'
 import { syncFilters } from '../../server/services/filters-sync'
 import { syncScope } from '../../server/services/sync'
-import { writeSettings } from '../../server/services/settings'
+import { publicSettings, writeSettings } from '../../server/services/settings'
 import { testSecretKey } from '../secret'
 const admin: Actor = {
   role: 'admin',
@@ -255,4 +261,34 @@ it('reads the bootstrap token from a mounted secret file', () => {
   const secret = `bp_${'z'.repeat(43)}`
   writeFileSync(path, secret + '\n', { mode: 0o600 })
   expect(parseRuntimeEnv({ ADMIN_API_TOKEN_FILE: path }).adminApiToken).toBe(secret)
+})
+it('releases attributes a scope stops sending so editors can change them', async () => {
+  await boot()
+  const editor: Actor = { ...admin, role: 'editor' }
+  const synced = syncBodySchema.parse({
+    entries: [{ externalKey: 'mixer', name: 'Mixer', sort: 5 }],
+  })
+  expect(syncScope(admin, 'mxl', synced).created).toHaveLength(1)
+  const id = listEntries(admin, '').entries[0]!.id
+  expect(() => updateEntry(editor, id, entryPatchSchema.parse({ sort: 1 }))).toThrow(
+    'Managed attributes cannot be changed: sort',
+  )
+  const released = syncBodySchema.parse({ entries: [{ externalKey: 'mixer', name: 'Mixer' }] })
+  expect(syncScope(admin, 'mxl', released).updated).toHaveLength(1)
+  expect(getEntry(admin, id)).toMatchObject({ sort: 5 })
+  expect(getEntry(admin, id).managedFields).not.toContain('sort')
+  updateEntry(editor, id, entryPatchSchema.parse({ sort: 1 }))
+  expect(getEntry(admin, id).sort).toBe(1)
+  expect(syncScope(admin, 'mxl', released).unchanged).toHaveLength(1)
+  expect(getEntry(admin, id).sort).toBe(1)
+})
+it('stores a trimmed sign-in hint for visitors', async () => {
+  await boot()
+  expect(publicSettings().signInHint).toBe('')
+  writeSettings(
+    settingsPatchSchema.parse({ signInHint: '  Credentials appear after sign-in.  ' }),
+    null,
+  )
+  expect(publicSettings().signInHint).toBe('Credentials appear after sign-in.')
+  expect(settingsPatchSchema.safeParse({ signInHint: 'x'.repeat(301) }).success).toBe(false)
 })

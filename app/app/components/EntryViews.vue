@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import type { PortalEntry } from '../types/portal'
 import type { ViewMode } from '#shared/theme'
-import { apiFetch } from '../utils/api'
 
 const portal = usePortal()
 const emit = defineEmits<{ edit: [entry: PortalEntry]; history: [entry: PortalEntry] }>()
-const dragging = ref<PortalEntry | null>(null)
 
 const shown = computed<ViewMode>(() => portal.viewMode.value)
 
@@ -13,32 +11,6 @@ function toggle(key: string) {
   portal.collapsed.value = portal.collapsed.value.includes(key)
     ? portal.collapsed.value.filter((item) => item !== key)
     : [...portal.collapsed.value, key]
-}
-
-async function onDrop(target: PortalEntry) {
-  const source = dragging.value
-  dragging.value = null
-  if (!source || source.id === target.id || !portal.editMode.value) {
-    return
-  }
-  const rows = portal.visibleEntries.value
-  const from = rows.findIndex((entry) => entry.id === source.id)
-  const to = rows.findIndex((entry) => entry.id === target.id)
-  if (from < 0 || to < 0) {
-    return
-  }
-  const next = [...rows]
-  const [moved] = next.splice(from, 1)
-  if (!moved) {
-    return
-  }
-  next.splice(to, 0, moved)
-  await Promise.all(
-    next.map((entry, index) =>
-      apiFetch(`/api/v1/entries/${entry.id}`, { method: 'PATCH', body: { sort: index } }),
-    ),
-  )
-  await portal.reloadEntries()
 }
 </script>
 
@@ -95,24 +67,18 @@ async function onDrop(target: PortalEntry) {
             :entries="group.entries"
             @edit="emit('edit', $event)"
             @history="emit('history', $event)"
-            @drag="dragging = $event"
-            @drop="onDrop"
           />
           <EntryCards
             v-else-if="shown === 'cards'"
             :entries="group.entries"
             @edit="emit('edit', $event)"
             @history="emit('history', $event)"
-            @drag="dragging = $event"
-            @drop="onDrop"
           />
           <EntryTiles
             v-else
             :entries="group.entries"
             @edit="emit('edit', $event)"
             @history="emit('history', $event)"
-            @drag="dragging = $event"
-            @drop="onDrop"
           />
         </div>
       </section>

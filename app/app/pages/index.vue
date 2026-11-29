@@ -17,6 +17,9 @@ const commandOpen = ref(false)
 const historyOnly = ref(false)
 const narrow = ref(false)
 const navDrawer = ref(false)
+// The search field is focused on load. Until the visitor types or leaves it,
+// Shift+E keeps toggling edit mode as on an unfocused page.
+const searchAutoFocused = ref(false)
 let ignoreColour = true
 
 const logoSrc = computed(() =>
@@ -63,7 +66,27 @@ onMounted(() => {
   portal.listen()
   clientChecks.start()
   window.addEventListener('keydown', onKeydown)
+  focusSearch()
 })
+
+// Desktop visitors can type a search right away; touch devices get no keyboard pop-up.
+function focusSearch() {
+  const query = document.querySelector<HTMLInputElement>('[data-testid="query-input"]')
+  if (!query || !window.matchMedia('(pointer: fine)').matches) {
+    return
+  }
+  if (document.activeElement !== document.body && document.activeElement !== null) {
+    return
+  }
+  query.focus({ preventScroll: true })
+  portal.suggestionsOpen.value = false
+  searchAutoFocused.value = true
+  const release = () => {
+    searchAutoFocused.value = false
+  }
+  query.addEventListener('input', release, { once: true })
+  query.addEventListener('blur', release, { once: true })
+}
 
 onBeforeUnmount(() => {
   clientChecks.stop()
@@ -226,7 +249,12 @@ function onKeydown(event: KeyboardEvent) {
     document.querySelector<HTMLInputElement>('[data-testid="query-input"]')?.focus()
     return
   }
-  if (event.shiftKey && event.key.toLowerCase() === 'e' && !typing && portal.canWrite.value) {
+  if (
+    event.shiftKey &&
+    event.key.toLowerCase() === 'e' &&
+    (!typing || (queryFocused && searchAutoFocused.value)) &&
+    portal.canWrite.value
+  ) {
     event.preventDefault()
     portal.setEditMode(!portal.editMode.value)
     return
@@ -285,7 +313,14 @@ function onKeydown(event: KeyboardEvent) {
     <a href="#devices" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2">
       Skip to devices
     </a>
-    <header class="portal-banner flex items-center justify-between gap-4 px-4 py-4 md:px-6">
+    <header
+      class="portal-banner flex items-center justify-between gap-4 px-4 py-4 md:px-6"
+      :class="
+        portal.actor.value.role === 'anonymous' && portal.settings.value?.signInHint
+          ? 'flex-wrap sm:flex-nowrap'
+          : ''
+      "
+    >
       <div class="flex min-w-0 items-center gap-4">
         <img
           :src="logoSrc"
@@ -343,15 +378,28 @@ function onKeydown(event: KeyboardEvent) {
           <span class="sr-only">{{ portal.actor.value.label }}</span>
         </UButton>
       </UDropdownMenu>
-      <UButton
+      <div
         v-else
-        data-testid="login-button"
-        color="neutral"
-        variant="outline"
-        @click="portal.loginOpen.value = true"
+        class="flex min-w-0 items-center justify-between gap-3"
+        :class="portal.settings.value?.signInHint ? 'w-full sm:w-auto' : 'shrink-0'"
       >
-        Sign in
-      </UButton>
+        <p
+          v-if="portal.settings.value?.signInHint"
+          class="min-w-0 text-xs text-muted wrap-anywhere sm:max-w-72 sm:text-right sm:text-sm"
+          data-testid="sign-in-hint"
+        >
+          {{ portal.settings.value.signInHint }}
+        </p>
+        <UButton
+          data-testid="login-button"
+          color="neutral"
+          variant="outline"
+          class="shrink-0"
+          @click="portal.loginOpen.value = true"
+        >
+          Sign in
+        </UButton>
+      </div>
     </header>
 
     <div class="flex min-h-0 flex-1">

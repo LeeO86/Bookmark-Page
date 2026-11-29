@@ -39,8 +39,10 @@ Negative terms of that namespace are excluded too. Saved-tab predicates and all
 other filters remain constraints. Counts respect the caller's public visibility
 and field permissions.
 
-Selected values stay highlighted and appear first; other values retain their
-existing order. Multiple selections created with OR remain multi-select; a plain
+Selected values stay highlighted in place: values keep a fixed alphabetical order
+(numbers in natural order), and a value of the current tab stays listed with 0
+while other filters exclude it. While the tab has entries with checks, Online and
+Offline are always listed. Multiple selections created with OR remain multi-select; a plain
 click only replaces when there is one selected value in that namespace. For a
 manually typed OR/parenthesised query, counts keep their earlier filtered-result
 behaviour. A sidebar edit preserves the remaining boolean expression. Saved

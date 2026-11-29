@@ -16,6 +16,7 @@ export interface PortalActor {
 export interface PortalSettings {
   siteTitle: string
   siteClaim: string
+  signInHint: string
   accentColour: string
   accentPreset: 'red' | 'yellow' | 'pink' | 'green' | 'cyan' | 'blue' | 'grey' | 'custom'
   neutralPalette: 'slate' | 'gray' | 'zinc' | 'neutral' | 'stone'

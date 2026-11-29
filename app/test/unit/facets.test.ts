@@ -117,6 +117,21 @@ describe('namespace counts with visibility enforced on the server', () => {
       unknown: 0,
     })
   })
+  it('lists the tags and checks of the tab independent of the sidebar query', () => {
+    const filtered = listEntryFacets(anonymousActor, 'group:C state:online')
+    expect(filtered.available.tags).toContain('group:A')
+    expect(filtered.available.tags).toContain('#red')
+    expect(filtered.available.tags).not.toContain('group:hidden')
+    expect(filtered.available.checks).toBe(true)
+    expect(listEntryFacets(anonymousActor, 'group:A', 'type:video').available).toEqual({
+      tags: ['#blue', 'group:C', 'type:video', 'visibility:public'],
+      checks: true,
+    })
+    expect(listEntryFacets(anonymousActor, '', 'group:none').available).toEqual({
+      tags: [],
+      checks: false,
+    })
+  })
   it('retains saved-tab constraints and excludes no hidden fields from the visibility boundary', () => {
     expect(listEntryFacets(anonymousActor, 'group:A', 'type:video').tags['group:C']).toBe(1)
     expect(listEntryFacets(anonymousActor, 'group:A', 'group:A').tags['group:B']).toBe(1)

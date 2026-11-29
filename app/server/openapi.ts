@@ -187,7 +187,7 @@ export function openApiDocument(): Record<string, unknown> {
     openapi: '3.1.0',
     info: {
       title: 'Bookmark-Page',
-      version: '2.4.2',
+      version: '2.5.0',
     },
     paths: documentedPaths(),
     security: [{ sessionCookie: [] }, { bearerToken: [] }],
@@ -542,6 +542,7 @@ function responseSchema(path: string, method: string): Record<string, unknown> {
               offline: z.number().int(),
               unknown: z.number().int(),
             }),
+            available: z.object({ tags: z.array(z.string()), checks: z.boolean() }),
           })
           .optional(),
       }),

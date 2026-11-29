@@ -250,7 +250,13 @@ function mask(name: string) {
             <button
               type="button"
               class="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left hover:bg-elevated"
-              :class="selected(tag.token) ? 'bg-primary/15 font-medium text-accent' : ''"
+              :class="
+                selected(tag.token)
+                  ? 'bg-primary/15 font-medium text-accent'
+                  : tag.count === 0
+                    ? 'text-muted'
+                    : ''
+              "
               :title="`${tag.token}. Click to switch or remove; Shift for OR, Alt for NOT`"
               :aria-pressed="selected(tag.token)"
               @click="addTag($event, tag.token)"
@@ -279,7 +285,13 @@ function mask(name: string) {
             <button
               type="button"
               class="flex w-full items-center justify-between rounded-lg px-2 py-1 text-left hover:bg-elevated"
-              :class="selected(tag.token) ? 'bg-primary/15 font-medium text-accent' : ''"
+              :class="
+                selected(tag.token)
+                  ? 'bg-primary/15 font-medium text-accent'
+                  : tag.count === 0
+                    ? 'text-muted'
+                    : ''
+              "
               :title="`${tag.token}. Click to switch or remove; Shift for OR, Alt for NOT`"
               :aria-pressed="selected(tag.token)"
               @click="addTag($event, tag.token)"

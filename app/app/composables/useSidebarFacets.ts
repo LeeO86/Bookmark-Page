@@ -1,5 +1,6 @@
 import { queryHasTerm, toggleSidebarQueryTerm } from '#shared/query-chips'
 import { plainTagColour } from '#shared/theme'
+import { sidebarStateRows, sidebarTagRows } from '../utils/sidebar'
 
 export function useSidebarFacets() {
   const portal = usePortal()
@@ -14,21 +15,17 @@ export function useSidebarFacets() {
       }
     return result
   })
-  const selectedFirst = <T extends { token: string }>(values: T[]) =>
-    values.sort((left, right) => Number(selected(right.token)) - Number(selected(left.token)))
+  const available = computed(() => {
+    const facets = portal.entryFacets.value
+    return facets ? new Set(facets.available.tags) : null
+  })
   const stateTags = computed(() => {
     const state = portal.entryFacets.value?.state ?? {
       online: portal.entries.value.filter((entry) => entry.status === 'up').length,
       offline: portal.entries.value.filter((entry) => entry.status === 'down').length,
       unknown: portal.entries.value.filter((entry) => entry.status === 'unknown').length,
     }
-    return selectedFirst(
-      [
-        { token: 'state:online', title: 'Online', count: state.online, mark: 'status-up' },
-        { token: 'state:offline', title: 'Offline', count: state.offline, mark: 'status-down' },
-        { token: 'state:unknown', title: 'Unknown', count: state.unknown, mark: 'status-unknown' },
-      ].filter((tag) => tag.count > 0 || selected(tag.token)),
-    )
+    return sidebarStateRows(state, selected, portal.entryFacets.value?.available.checks ?? null)
   })
   const sections = computed(() => {
     const groups = [...portal.namespaces.value]
@@ -40,11 +37,7 @@ export function useSidebarFacets() {
         colour: namespace.colour,
         tags: portal.tags.value
           .filter((tag) => tag.namespace === namespace.name)
-          .map((tag) => ({
-            token: tag.label,
-            title: tag.displayLabel || tag.value,
-            count: counts.value.get(tag.label) ?? 0,
-          })),
+          .map((tag) => ({ token: tag.label, title: tag.displayLabel || tag.value })),
       }))
     groups.push({
       id: 'plain',
@@ -52,20 +45,12 @@ export function useSidebarFacets() {
       colour: plainTagColour,
       tags: portal.tags.value
         .filter((tag) => tag.namespace === null)
-        .map((tag) => ({
-          token: '#' + tag.value,
-          title: tag.displayLabel || tag.value,
-          count: counts.value.get('#' + tag.value) ?? 0,
-        })),
+        .map((tag) => ({ token: '#' + tag.value, title: tag.displayLabel || tag.value })),
     })
     return groups
       .map((group) => ({
         ...group,
-        tags: selectedFirst(
-          group.tags
-            .filter((tag) => tag.count > 0 || selected(tag.token))
-            .sort((left, right) => left.title.localeCompare(right.title)),
-        ),
+        tags: sidebarTagRows(group.tags, counts.value, selected, available.value),
       }))
       .filter((group) => group.tags.length > 0)
   })

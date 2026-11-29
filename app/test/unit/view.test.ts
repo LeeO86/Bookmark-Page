@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { PortalEntry, PortalField, PortalLink } from '../../app/types/portal'
 import { primaryLink, statusTooltip } from '../../app/utils/links'
-import { visibleFieldColumns } from '../../app/utils/view'
+import { reorderedSorts, visibleFieldColumns } from '../../app/utils/view'
 
 describe('portal view helpers', () => {
   it('renders the same check timestamps in server and browser time zones', () => {
@@ -84,3 +84,32 @@ function link(type: string, isPrimary: boolean, url: string | null): PortalLink 
     iconUrl: null,
   }
 }
+
+describe('manual reordering', () => {
+  it('reuses the visible sort values and writes only moved entries', () => {
+    // C dragged before A in a view whose entries hold sort 10, 20, 30, 40.
+    const ordered = [
+      { id: 'c', sort: 30 },
+      { id: 'a', sort: 10 },
+      { id: 'b', sort: 20 },
+      { id: 'd', sort: 40 },
+    ]
+    expect(reorderedSorts(ordered)).toEqual([
+      { id: 'c', sort: 10 },
+      { id: 'a', sort: 20 },
+      { id: 'b', sort: 30 },
+    ])
+  })
+
+  it('numbers by position when entries share a sort value', () => {
+    const ordered = [
+      { id: 'b', sort: 0 },
+      { id: 'a', sort: 0 },
+      { id: 'c', sort: 0 },
+    ]
+    expect(reorderedSorts(ordered)).toEqual([
+      { id: 'a', sort: 1 },
+      { id: 'c', sort: 2 },
+    ])
+  })
+})

@@ -235,6 +235,9 @@ all other conditions. OR/parenthesised user queries use `mode=filtered` and reta
 the former current-result counts. Each query applies the same anonymous visibility
 and role-based field-search rules as the entry payload. Hidden tag labels and
 restricted fields cannot leak through counts. SSR seeds the same counts.
+`available: {tags, checks}` lists the tag tokens of the entries in the tab (before
+`facetQuery`) and whether any of them has a check; the sidebar keeps these rows in
+place, with a count of 0 when the current filter excludes them.
 
 ## Role and capacity diagnostics (2.4.2)
 

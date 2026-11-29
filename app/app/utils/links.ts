@@ -57,3 +57,20 @@ export function linkIcon(link: PortalLink): string {
   const name = typeIcons[link.type] ?? 'link'
   return `/api/icons/lucide/${name}`
 }
+
+/** Assign sort values in draft order while retaining the values of managed links. */
+export function linkOrderSorts(managedSorts: readonly (number | undefined)[]): number[] {
+  const ceilings: number[] = []
+  let ceiling = Infinity
+  for (let index = managedSorts.length - 1; index >= 0; index--) {
+    ceiling = managedSorts[index] ?? ceiling
+    ceilings[index] = ceiling
+  }
+  let previous = -Infinity
+  return managedSorts.map((managedSort, index) => {
+    // Adjacent managed values can leave no spare integer. Ties follow draft order.
+    const sort = managedSort ?? Math.max(previous, Math.min(index, ceilings[index]!))
+    previous = sort
+    return sort
+  })
+}
