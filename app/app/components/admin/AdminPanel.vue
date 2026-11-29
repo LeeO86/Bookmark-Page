@@ -211,6 +211,7 @@ async function saveSettings() {
       body: {
         siteTitle: settings.value?.siteTitle,
         siteClaim: settings.value?.siteClaim,
+        signInHint: settings.value?.signInHint,
         accentColour: settings.value?.accentColour,
         accentPreset: settings.value?.accentPreset,
         neutralPalette: settings.value?.neutralPalette,
@@ -372,6 +373,15 @@ function toggleScope(scope: string) {
           /></UFormField>
           <UFormField label="Claim"
             ><UInput v-model="settings.siteClaim" class="w-full"
+          /></UFormField>
+          <UFormField
+            label="Sign-in hint"
+            help="Shown next to the Sign in button to visitors who are not signed in, for example which content needs a sign-in."
+            ><UInput
+              v-model="settings.signInHint"
+              class="w-full"
+              maxlength="300"
+              data-testid="settings-sign-in-hint"
           /></UFormField>
           <UFormField label="Theme">
             <USelect

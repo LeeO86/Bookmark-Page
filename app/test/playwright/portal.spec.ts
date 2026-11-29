@@ -945,6 +945,46 @@ test('switches groups in one click while keeping other facets visible in a fixed
   }
 })
 
+test('focuses the query on load, keeps Shift+E and shows the sign-in hint only to visitors', async ({
+  page,
+  goto,
+  browser,
+}) => {
+  await goto('/', { waitUntil: 'networkidle' })
+  const query = page.getByTestId('query-input')
+  await expect(query).toBeFocused()
+  await signIn(page)
+  const base = new URL(page.url()).origin
+  const hint = 'Credentials need a sign-in.'
+  const visitorContext = await browser.newContext()
+  try {
+    const saved = await page.request.patch(base + '/api/v1/settings', {
+      headers: { origin: base },
+      data: { signInHint: hint },
+    })
+    expect(saved.ok()).toBe(true)
+    await page.reload({ waitUntil: 'networkidle' })
+    await expect(query).toBeFocused()
+    await expect(page.getByTestId('sign-in-hint')).toHaveCount(0)
+    await page.keyboard.press('Shift+E')
+    await expect(page.getByText('Edit mode is on.', { exact: false })).toBeVisible()
+    await expect(query).toHaveValue('')
+    await page.keyboard.press('Shift+E')
+    await query.pressSequentially('xyz')
+    await expect(query).toHaveValue('xyz')
+    const visitor = await visitorContext.newPage()
+    await visitor.goto(base + '/', { waitUntil: 'networkidle' })
+    await expect(visitor.getByTestId('sign-in-hint')).toHaveText(hint)
+    await expect(visitor.getByTestId('login-button')).toBeVisible()
+  } finally {
+    await visitorContext.close()
+    await page.request.patch(base + '/api/v1/settings', {
+      headers: { origin: base },
+      data: { signInHint: '' },
+    })
+  }
+})
+
 test('reorders list rows by their handle and explains an inactive handle', async ({
   page,
   goto,

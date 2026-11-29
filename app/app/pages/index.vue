@@ -17,6 +17,9 @@ const commandOpen = ref(false)
 const historyOnly = ref(false)
 const narrow = ref(false)
 const navDrawer = ref(false)
+// The search field is focused on load. Until the visitor types or leaves it,
+// Shift+E keeps toggling edit mode as on an unfocused page.
+const searchAutoFocused = ref(false)
 let ignoreColour = true
 
 const logoSrc = computed(() =>
@@ -63,7 +66,27 @@ onMounted(() => {
   portal.listen()
   clientChecks.start()
   window.addEventListener('keydown', onKeydown)
+  focusSearch()
 })
+
+// Desktop visitors can type a search right away; touch devices get no keyboard pop-up.
+function focusSearch() {
+  const query = document.querySelector<HTMLInputElement>('[data-testid="query-input"]')
+  if (!query || !window.matchMedia('(pointer: fine)').matches) {
+    return
+  }
+  if (document.activeElement !== document.body && document.activeElement !== null) {
+    return
+  }
+  query.focus({ preventScroll: true })
+  portal.suggestionsOpen.value = false
+  searchAutoFocused.value = true
+  const release = () => {
+    searchAutoFocused.value = false
+  }
+  query.addEventListener('input', release, { once: true })
+  query.addEventListener('blur', release, { once: true })
+}
 
 onBeforeUnmount(() => {
   clientChecks.stop()
@@ -226,7 +249,12 @@ function onKeydown(event: KeyboardEvent) {
     document.querySelector<HTMLInputElement>('[data-testid="query-input"]')?.focus()
     return
   }
-  if (event.shiftKey && event.key.toLowerCase() === 'e' && !typing && portal.canWrite.value) {
+  if (
+    event.shiftKey &&
+    event.key.toLowerCase() === 'e' &&
+    (!typing || (queryFocused && searchAutoFocused.value)) &&
+    portal.canWrite.value
+  ) {
     event.preventDefault()
     portal.setEditMode(!portal.editMode.value)
     return
@@ -343,15 +371,24 @@ function onKeydown(event: KeyboardEvent) {
           <span class="sr-only">{{ portal.actor.value.label }}</span>
         </UButton>
       </UDropdownMenu>
-      <UButton
-        v-else
-        data-testid="login-button"
-        color="neutral"
-        variant="outline"
-        @click="portal.loginOpen.value = true"
-      >
-        Sign in
-      </UButton>
+      <div v-else class="flex shrink-0 items-center gap-3">
+        <p
+          v-if="portal.settings.value?.signInHint"
+          class="max-w-56 text-right text-xs text-muted sm:max-w-72 sm:text-sm"
+          data-testid="sign-in-hint"
+        >
+          {{ portal.settings.value.signInHint }}
+        </p>
+        <UButton
+          data-testid="login-button"
+          color="neutral"
+          variant="outline"
+          class="shrink-0"
+          @click="portal.loginOpen.value = true"
+        >
+          Sign in
+        </UButton>
+      </div>
     </header>
 
     <div class="flex min-h-0 flex-1">

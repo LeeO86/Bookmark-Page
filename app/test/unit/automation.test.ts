@@ -9,6 +9,7 @@ import {
   entryPatchSchema,
   entryWriteSchema,
   filtersSyncSchema,
+  settingsPatchSchema,
   syncBodySchema,
 } from '../../shared/contracts'
 import type { Actor } from '../../server/auth/permissions'
@@ -28,7 +29,7 @@ import {
 import { createEntry, getEntry, listEntries, updateEntry } from '../../server/services/entries'
 import { syncFilters } from '../../server/services/filters-sync'
 import { syncScope } from '../../server/services/sync'
-import { writeSettings } from '../../server/services/settings'
+import { publicSettings, writeSettings } from '../../server/services/settings'
 import { testSecretKey } from '../secret'
 const admin: Actor = {
   role: 'admin',
@@ -280,4 +281,14 @@ it('releases attributes a scope stops sending so editors can change them', async
   expect(getEntry(admin, id).sort).toBe(1)
   expect(syncScope(admin, 'mxl', released).unchanged).toHaveLength(1)
   expect(getEntry(admin, id).sort).toBe(1)
+})
+it('stores a trimmed sign-in hint for visitors', async () => {
+  await boot()
+  expect(publicSettings().signInHint).toBe('')
+  writeSettings(
+    settingsPatchSchema.parse({ signInHint: '  Credentials appear after sign-in.  ' }),
+    null,
+  )
+  expect(publicSettings().signInHint).toBe('Credentials appear after sign-in.')
+  expect(settingsPatchSchema.safeParse({ signInHint: 'x'.repeat(301) }).success).toBe(false)
 })
