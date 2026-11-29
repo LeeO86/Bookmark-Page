@@ -939,3 +939,46 @@ test('switches groups in one click while keeping other facets visible and select
       await page.request.delete(base + '/api/v1/entries/' + id, { headers: { origin: base } })
   }
 })
+
+test('reorders list rows by their handle and explains an inactive handle', async ({
+  page,
+  goto,
+}) => {
+  await goto('/', { waitUntil: 'networkidle' })
+  await signIn(page)
+  const base = new URL(page.url()).origin
+  const ids: string[] = []
+  try {
+    for (const [name, sort] of [
+      ['Order device A', 9001],
+      ['Order device B', 9002],
+    ] as const) {
+      const response = await page.request.post(base + '/api/v1/entries', {
+        headers: { origin: base },
+        data: { name, sort, tags: ['type:order-test'] },
+      })
+      expect(response.ok()).toBe(true)
+      ids.push((await response.json()).entry.id)
+    }
+    await page.goto(base + '/?view=list&q=type%3Aorder-test', { waitUntil: 'networkidle' })
+    await page.keyboard.press('Shift+E')
+    const rows = page.locator('tbody tr[data-entry-id]')
+    await expect(rows).toHaveCount(2)
+    await expect(rows.nth(0)).toHaveAttribute('data-entry-id', ids[0]!)
+    await rows
+      .nth(1)
+      .getByRole('button', { name: 'Drag to reorder' })
+      .dragTo(rows.nth(0).getByRole('button', { name: 'Drag to reorder' }))
+    await expect(rows.nth(0)).toHaveAttribute('data-entry-id', ids[1]!)
+    await page.reload({ waitUntil: 'networkidle' })
+    await expect(rows.nth(0)).toHaveAttribute('data-entry-id', ids[1]!)
+    await page.getByRole('button', { name: /^Name/ }).click()
+    await expect(rows.nth(0).getByRole('button', { name: 'Drag to reorder' })).toHaveAttribute(
+      'title',
+      /Sorted by a column/,
+    )
+  } finally {
+    for (const id of ids)
+      await page.request.delete(base + '/api/v1/entries/' + id, { headers: { origin: base } })
+  }
+})

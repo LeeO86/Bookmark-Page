@@ -88,6 +88,22 @@ export function isPathLocked(
   return false
 }
 
+/**
+ * New sort values after a drag in the manual order. The moved entries reuse the
+ * sort values already held by the visible entries, so entries outside the
+ * current view keep their place; duplicate values (such as several 0) fall back
+ * to the visible position. Only entries whose value changes are returned.
+ */
+export function reorderedSorts(
+  ordered: readonly { id: string; sort: number }[],
+): { id: string; sort: number }[] {
+  const slots = ordered.map((entry) => entry.sort).sort((left, right) => left - right)
+  const distinct = slots.every((value, index) => index === 0 || value > slots[index - 1]!)
+  return ordered
+    .map((entry, index) => ({ id: entry.id, sort: distinct ? slots[index]! : index }))
+    .filter((change, index) => change.sort !== ordered[index]!.sort)
+}
+
 export function tagCounts(entries: readonly PortalEntry[]): Map<string, number> {
   const counts = new Map<string, number>()
   for (const entry of entries) {

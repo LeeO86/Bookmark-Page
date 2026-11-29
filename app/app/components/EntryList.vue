@@ -6,10 +6,9 @@ defineProps<{ entries: PortalEntry[] }>()
 defineEmits<{
   edit: [entry: PortalEntry]
   history: [entry: PortalEntry]
-  drag: [entry: PortalEntry]
-  drop: [entry: PortalEntry]
 }>()
 const portal = usePortal()
+const reorder = useEntryReorder()
 const menu = useEntryMenu()
 const activation = useEntryActivation()
 
@@ -59,7 +58,6 @@ function mark(key: string): string {
           class="group border-t border-default whitespace-nowrap"
           :data-entry-id="entry.id"
           :class="[portal.density.value === 'compact' ? 'h-8' : 'h-9']"
-          :draggable="portal.editMode.value"
           @click="portal.selectedId.value = entry.id"
           @click.capture="menu.pressClick"
           @contextmenu.prevent="menu.open(entry.id)"
@@ -67,45 +65,62 @@ function mark(key: string): string {
           @pointerup="menu.pressEnd"
           @pointercancel="menu.pressEnd"
           @pointerleave="menu.pressEnd"
-          @dragstart="$emit('drag', entry)"
-          @dragover.prevent
-          @drop="$emit('drop', entry)"
+          @dragover="reorder.over"
+          @drop.prevent="reorder.drop(entry)"
         >
           <td class="px-2">
-            <a
-              v-if="href(entry)"
-              :href="href(entry) ?? undefined"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="flex items-center gap-2"
-              data-testid="entry-link"
-              :title="statusTooltip(entry)"
-              @click="activation.primaryClick"
-            >
-              <EntryIcon
-                :name="entry.name"
-                :icon-ref="entry.iconRef"
-                :src="entry.iconUrl || entry.browserIconUrl"
-                :status="entry.status"
-                size="list"
-              />
-              <span class="min-w-0 truncate">
-                <span class="font-medium text-highlighted">{{ entry.name }}</span>
-                <span v-if="entry.host" class="ml-2 font-mono text-xs text-muted">{{
-                  entry.host
-                }}</span>
+            <div class="flex items-center gap-2">
+              <button
+                v-if="reorder.active.value"
+                type="button"
+                class="text-muted"
+                :class="
+                  reorder.blockedReason(entry) ? 'cursor-not-allowed opacity-40' : 'cursor-grab'
+                "
+                aria-label="Drag to reorder"
+                :title="reorder.blockedReason(entry) ?? 'Drag to reorder'"
+                :draggable="reorder.blockedReason(entry) === null"
+                @click.stop
+                @dragstart="reorder.start($event, entry)"
+                @dragend="reorder.end"
+              >
+                ⋮⋮
+              </button>
+              <a
+                v-if="href(entry)"
+                :href="href(entry) ?? undefined"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex items-center gap-2"
+                data-testid="entry-link"
+                :title="statusTooltip(entry)"
+                @click="activation.primaryClick"
+              >
+                <EntryIcon
+                  :name="entry.name"
+                  :icon-ref="entry.iconRef"
+                  :src="entry.iconUrl || entry.browserIconUrl"
+                  :status="entry.status"
+                  size="list"
+                />
+                <span class="min-w-0 truncate">
+                  <span class="font-medium text-highlighted">{{ entry.name }}</span>
+                  <span v-if="entry.host" class="ml-2 font-mono text-xs text-muted">{{
+                    entry.host
+                  }}</span>
+                </span>
+              </a>
+              <span v-else class="flex items-center gap-2">
+                <EntryIcon
+                  :name="entry.name"
+                  :icon-ref="entry.iconRef"
+                  :src="entry.iconUrl || entry.browserIconUrl"
+                  :status="entry.status"
+                  size="list"
+                />
+                <span class="truncate font-medium">{{ entry.name }}</span>
               </span>
-            </a>
-            <span v-else class="flex items-center gap-2">
-              <EntryIcon
-                :name="entry.name"
-                :icon-ref="entry.iconRef"
-                :src="entry.iconUrl || entry.browserIconUrl"
-                :status="entry.status"
-                size="list"
-              />
-              <span class="truncate font-medium">{{ entry.name }}</span>
-            </span>
+            </div>
           </td>
           <td class="px-2"><LinkButtons :entry-id="entry.id" :links="entry.links" /></td>
           <td class="max-w-xs truncate px-2 text-toned">{{ entry.description }}</td>

@@ -6,10 +6,9 @@ defineProps<{ entries: PortalEntry[] }>()
 defineEmits<{
   edit: [entry: PortalEntry]
   history: [entry: PortalEntry]
-  drag: [entry: PortalEntry]
-  drop: [entry: PortalEntry]
 }>()
 const portal = usePortal()
+const reorder = useEntryReorder()
 const menu = useEntryMenu()
 const activation = useEntryActivation()
 
@@ -42,8 +41,8 @@ function href(entry: PortalEntry): string | null {
       @pointerup="menu.pressEnd"
       @pointercancel="menu.pressEnd"
       @pointerleave="menu.pressEnd"
-      @dragover.prevent
-      @drop="$emit('drop', entry)"
+      @dragover="reorder.over"
+      @drop.prevent="reorder.drop(entry)"
     >
       <a
         v-if="href(entry)"
@@ -57,13 +56,16 @@ function href(entry: PortalEntry): string | null {
         @click="activation.primaryClick"
       />
       <button
-        v-if="portal.editMode.value"
+        v-if="reorder.active.value"
         type="button"
-        class="absolute top-2 left-2 z-10 cursor-grab text-muted"
+        class="absolute top-2 left-2 z-10 text-muted"
+        :class="reorder.blockedReason(entry) ? 'cursor-not-allowed opacity-40' : 'cursor-grab'"
         aria-label="Drag to reorder"
-        draggable="true"
+        :title="reorder.blockedReason(entry) ?? 'Drag to reorder'"
+        :draggable="reorder.blockedReason(entry) === null"
         @click.stop
-        @dragstart="$emit('drag', entry)"
+        @dragstart="reorder.start($event, entry)"
+        @dragend="reorder.end"
       >
         ⋮⋮
       </button>
