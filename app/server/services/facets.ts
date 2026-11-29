@@ -35,15 +35,26 @@ export function listEntryFacets(actor: Actor, query: string, baseQuery = ''): En
     .from(entryTags)
     .innerJoin(tags, eq(entryTags.tagId, tags.id))
     .all()
+  const tokenOf = (tag: { namespace: string; value: string }) =>
+    tag.namespace ? tag.namespace + ':' + tag.value : '#' + tag.value
   const counts = new Map<string, number>()
   for (const namespace of new Set(links.map((tag) => tag.namespace))) {
     const visible = matching(namespace ? `tag:${namespace}` : 'plain')
     for (const tag of links) {
       if (tag.namespace !== namespace || !visible.has(tag.entryId)) continue
-      const token = namespace ? namespace + ':' + tag.value : '#' + tag.value
+      const token = tokenOf(tag)
       counts.set(token, (counts.get(token) ?? 0) + 1)
     }
   }
+  const inTab = ids(base.ast)
+  const availableTags = new Set(
+    links.filter((tag) => inTab.has(tag.entryId)).map((tag) => tokenOf(tag)),
+  )
+  const checked = db
+    .select({ entryId: checks.entryId })
+    .from(checks)
+    .all()
+    .some((row) => inTab.has(row.entryId))
   const state = { online: 0, offline: 0, unknown: 0 }
   if (terms !== null) {
     for (const value of ['online', 'offline', 'unknown'] as const)
@@ -71,5 +82,6 @@ export function listEntryFacets(actor: Actor, query: string, baseQuery = ''): En
     mode: terms === null ? 'filtered' : 'disjunctive',
     tags: Object.fromEntries(counts),
     state,
+    available: { tags: [...availableTags].sort(), checks: checked },
   }
 }

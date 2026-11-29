@@ -542,6 +542,7 @@ function responseSchema(path: string, method: string): Record<string, unknown> {
               offline: z.number().int(),
               unknown: z.number().int(),
             }),
+            available: z.object({ tags: z.array(z.string()), checks: z.boolean() }),
           })
           .optional(),
       }),

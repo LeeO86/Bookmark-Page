@@ -897,7 +897,7 @@ for (const view of ['cards', 'tiles'] as const) {
   })
 }
 
-test('switches groups in one click while keeping other facets visible and selected values first (#46)', async ({
+test('switches groups in one click while keeping other facets visible in a fixed order (#46)', async ({
   page,
   goto,
 }) => {
@@ -928,9 +928,14 @@ test('switches groups in one click while keeping other facets visible and select
     await expect(page.locator(`[data-entry-id="${ids[0]}"]`)).toHaveCount(0)
     await expect(b).toHaveAttribute('aria-pressed', 'true')
     await expect(a).toBeVisible()
-    await expect(
-      b.locator('xpath=ancestor::section[1]').locator('ul > li > button').first(),
-    ).toHaveAccessibleName('Facet B 1')
+    // Selected values stay in their alphabetical place instead of moving first.
+    const titles = await b
+      .locator('xpath=ancestor::section[1]')
+      .locator('ul > li > button')
+      .evaluateAll((buttons) => buttons.map((button) => button.getAttribute('title') ?? ''))
+    const position = (value: string) => titles.findIndex((title) => title.includes(value))
+    expect(position('Facet A')).toBeGreaterThanOrEqual(0)
+    expect(position('Facet A')).toBeLessThan(position('Facet B'))
     await expect(b).toHaveAttribute('title', /Shift for OR, Alt for NOT/)
     await b.click()
     await expect(page.getByTestId('query-input')).toHaveValue('type:facet-audio')

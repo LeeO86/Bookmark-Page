@@ -23,7 +23,13 @@ function toggle(id: string) {
           <button
             type="button"
             class="flex w-full items-center justify-between rounded px-1 py-0.5 text-left hover:bg-elevated"
-            :class="selected(tag.token) ? 'bg-primary/15 font-medium' : ''"
+            :class="
+              selected(tag.token)
+                ? 'bg-primary/15 font-medium'
+                : tag.count === 0
+                  ? 'text-muted'
+                  : ''
+            "
             :aria-pressed="selected(tag.token)"
             :title="`${tag.token}. Click to switch or remove; Shift for OR, Alt for NOT`"
             @click="addTag($event, tag.token)"
@@ -55,7 +61,13 @@ function toggle(id: string) {
           <button
             type="button"
             class="flex w-full items-center justify-between rounded px-1 py-0.5 text-left hover:bg-elevated"
-            :class="selected(tag.token) ? 'bg-primary/15 font-medium' : ''"
+            :class="
+              selected(tag.token)
+                ? 'bg-primary/15 font-medium'
+                : tag.count === 0
+                  ? 'text-muted'
+                  : ''
+            "
             :aria-pressed="selected(tag.token)"
             :title="`${tag.token}. Click to switch or remove; Shift for OR, Alt for NOT`"
             @click="addTag($event, tag.token)"
