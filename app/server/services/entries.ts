@@ -1797,6 +1797,10 @@ function managedPaths(input: SyncEntry): string[] {
 }
 
 function managedMatches(current: LoadedEntry, input: SyncEntry): boolean {
+  // A scope that stops sending an attribute releases it, even when no value changes.
+  if (!sameManagedPaths(current.managedFields, managedPaths(input))) {
+    return false
+  }
   if (current.name !== input.name) {
     return false
   }
@@ -1831,6 +1835,12 @@ function managedMatches(current: LoadedEntry, input: SyncEntry): boolean {
     return false
   }
   return true
+}
+
+function sameManagedPaths(current: readonly string[], next: readonly string[]): boolean {
+  const have = new Set(current)
+  const want = new Set(next)
+  return have.size === want.size && [...want].every((path) => have.has(path))
 }
 
 function managedPrefix(current: LoadedEntry, prefix: string): string[] {
