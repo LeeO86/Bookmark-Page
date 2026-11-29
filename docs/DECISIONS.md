@@ -406,3 +406,39 @@ using this updated infrastructure. Its source job still resolves/checks that tag
 passes the exact SHA to every checkout and verifies app/collection versions.
 The application source/tag and collection archive remain unchanged. This
 infrastructure-only commit does not change product behaviour or its version.
+
+## 2026-11-29 — Portal feedback: stable sidebar, reordering, editing managed entries
+
+**Decision:** Sidebar values keep a fixed alphabetical order (natural number order)
+instead of moving selected values first, which 2.4.0 introduced for #46. Values that
+belong to entries of the current tab stay listed with 0 while other filters exclude
+them, and Online/Offline stay listed while the tab has checks. The server adds
+`available: {tags, checks}` to the facets, computed from the tab query with the same
+visibility rules, so the client needs no unfiltered catalogue and tags without any
+visible entry stay hidden. Manual tag ordering would need a schema change and is not
+part of this change.
+
+**Reason:** Users found rows that move or disappear while filtering harder to use
+than a stable list; the one-click switching of #46 is kept.
+
+**Decision:** Reordering uses a drag handle in every view (list rows included) and
+writes only the entries whose position changed, reusing the sort values the visible
+entries already hold. A failed write shows a message instead of failing silently.
+The handle is muted with a reason while a column sort is active or the entry's sort
+is managed by a scope. A scope sync that no longer sends an attribute now releases
+it (managed paths are compared, not only values), so an import can hand the order
+over to editors.
+
+**Decision:** Managed text inputs in the entry editor are read-only rather than
+disabled, so values can be selected and copied, and a link can be duplicated into a
+new editable link. Link cards are dragged by a handle so text selection inside them
+works.
+
+**Decision:** On devices with a fine pointer the query bar is focused after the
+page loads. Until the visitor types or leaves it, Shift+E keeps toggling edit mode,
+so the existing shortcut still works right after loading.
+
+**Decision:** A `sign_in_hint` setting (at most 300 characters, empty by default)
+is shown next to the Sign in button to visitors who are not signed in, for example
+to say which fields need a sign-in. It is an ordinary database setting, so backups
+carry it without a migration.

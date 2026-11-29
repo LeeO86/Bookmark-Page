@@ -14,7 +14,7 @@ The reference is the Linkwarden dashboard (`docs/images/reference/linkwarden-hom
 - Edit mode is for editors and admins, from the avatar menu or Shift+E, and lasts for the browser tab only (`sessionStorage` key `bp-edit-mode`). `e` opens the selected entry only while edit mode is on. A click still opens the primary link.
 - The whole card or tile is one primary link. Secondary links, secret controls, and menus sit above it and do not navigate the card.
 - Lucide icons are CSS masks in `currentColor`. Fetched and generated favicons sit on a light plate in both modes. Letter avatars use a colour derived from the name.
-- Keyboard: `/` focuses the query, Escape clears it, arrows move the selection, Enter opens the primary link, Ctrl/Cmd+K opens the command palette.
+- Keyboard: on desktop (fine pointer) the query has focus after the page loads; until the visitor types or leaves it, Shift+E still toggles edit mode. `/` focuses the query, Escape clears it, arrows move the selection, Enter opens the primary link, Ctrl/Cmd+K opens the command palette.
 - Admin keeps its own collapsible sidebar and the narrow-screen drawer toggle. Check intervals stay on each check.
 
 ## Layout
@@ -62,7 +62,7 @@ Below 768px the sidebar is not on the page. A toolbar button opens it as a drawe
 
 The count is how many entries match that view’s saved query under the caller’s visibility rules. It ignores the text currently typed in the search box, so the numbers stay put while someone is filtering. `GET /api/v1/filters` gains a `count` for each filter. The All count is the same kind of total with an empty saved query.
 
-**Filters.** One collapsible group per namespace that is shown in the sidebar, including the virtual `state` group (Online, Offline, Unknown). Each value has the namespace colour dot, the display label, and a count. Selected values are highlighted and appear first. A plain click switches a single selection within a namespace or removes the clicked selection; Shift adds OR and Alt adds NOT, as the hover hint explains. Counts exclude their own namespace for simple AND queries while keeping the tab and other filters; typed OR/parentheses retain filtered counts. “Clear filters” is shown only when the query bar is not empty, and it clears that bar. It does not change the selected view.
+**Filters.** One collapsible group per namespace that is shown in the sidebar, including the virtual `state` group (Online, Offline, Unknown). Each value has the namespace colour dot, the display label, and a count. Values keep a fixed alphabetical order; selected values are highlighted in place, and values of the tab that the current filter excludes stay listed, muted, with 0. Online and Offline are always listed while the tab has checks. A plain click switches a single selection within a namespace or removes the clicked selection; Shift adds OR and Alt adds NOT, as the hover hint explains. Counts exclude their own namespace for simple AND queries while keeping the tab and other filters; typed OR/parentheses retain filtered counts. “Clear filters” is shown only when the query bar is not empty, and it clears that bar. It does not change the selected view.
 
 ### Toolbar
 
@@ -162,7 +162,7 @@ A new nullable `display_label` column stores the human name (`Control A`). The A
 
 Outside edit mode, cards and tiles show no pencil, no `⋯`, and no drag handle. Right-click and a long press still open the menu: Copy link, Open all links, and history for everyone, and Edit for an editor.
 
-Inside edit mode, every card and tile shows the edit button, the `⋯` menu, and a drag handle. The handle is the drag source, so a click on the card still opens the link. The toolbar shows “New entry”. The edit banner stays.
+Inside edit mode, every card, tile and list row shows the edit button, the `⋯` menu, and a drag handle. The handle is the drag source, so a click on the card still opens the link and text in a row stays selectable. The handle is muted, with the reason as its tooltip, while a column sort is active or the entry's order is managed by an Ansible scope. The toolbar shows “New entry”. The edit banner stays.
 
 ## Demo data
 

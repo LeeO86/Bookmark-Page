@@ -456,7 +456,7 @@ sidebar and a navbar toggle that opens it as a drawer on a narrow screen.
   a new window; Ctrl/Cmd and middle-click retain native link behavior. Explicit secondary
   links, menus, drag handles, and secret controls remain independent.
   Secret-backed links stay unresolved until reveal.
-- **Keyboard:** `/` focuses the query bar, `Esc` clears it, arrow keys move the selection
+- **Keyboard:** on desktop the query bar has focus after the page loads, `/` focuses it, `Esc` clears it, arrow keys move the selection
   in visual order, `Enter` opens the primary link, Shift+E toggles edit mode, `e` edits
   the selection only while edit mode is on, and Ctrl/Cmd+K opens the command palette.
 - **Feedback:** toasts for saves, action results, and errors; skeletons that follow the
@@ -589,8 +589,9 @@ display name, canonical user name/e-mail and sign-in method; names are backed up
 
 Both sidebars show server-computed namespace counts with own AND terms excluded,
 other predicates and saved tabs retained, and typed OR/parentheses left filtered.
-Single selections switch on plain click, selected values toggle off and move
-first, and Shift-OR/Alt-NOT remain available. Full contracts and boundaries are
+Single selections switch on plain click, selected values toggle off, and
+Shift-OR/Alt-NOT remain available. Values keep a fixed alphabetical order (see
+the 2026-11-29 decision). Full contracts and boundaries are
 in configuration, API, query-language and decision documentation. Fixes #46.
 
 

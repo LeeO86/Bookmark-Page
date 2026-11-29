@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- Keep sidebar values in a fixed alphabetical order; selected values stay in place.
+  Values of the current tab stay listed with 0 while other filters exclude them,
+  and Online/Offline stay listed while the tab has checks (`facets.available`).
+- Reorder entries with a drag handle in every view, including list rows. Write only
+  moved entries, show failures, explain why a handle is inactive (column sort or a
+  scope-managed order) and start drags in Firefox.
+- Release managed attributes that a scope sync no longer sends, even when no value
+  changes, so editors can take over for example the sort order.
+- Make managed text inputs in the entry editor read-only instead of disabled so
+  their values can be copied; drag links by a handle and add "Duplicate" for links.
+- Focus the query bar after the page loads on desktop; Shift+E keeps toggling edit
+  mode until the visitor types.
+- Add the admin setting "Sign-in hint", shown next to the Sign in button to
+  visitors who are not signed in.
+- Give list columns more horizontal room.
+
 ## 2.4.2 — 2026-11-06
 
 - Send a compatible image Accept header and decode bounded gzip/deflate image responses in controller downloads and server requests, including unsolicited compression.
