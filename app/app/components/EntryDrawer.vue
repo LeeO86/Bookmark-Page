@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { entryFaviconSchema, requestSpecSchema, type RequestSpec } from '#shared/contracts'
 import type { ActionPrompt, HistoryRow, PortalEntry } from '../types/portal'
 import { ApiError, apiFetch } from '../utils/api'
+import { linkOrderSorts } from '../utils/links'
 import { isPathLocked } from '../utils/view'
 
 const props = defineProps<{
@@ -316,9 +317,11 @@ function duplicateLink(index: number) {
     return
   }
   const labels = new Set(links.value.map((link) => link.label))
-  let label = `${source.label} copy`
+  const copyLabel = (suffix: string) =>
+    source.label.slice(0, 200 - suffix.length).trimEnd() + suffix
+  let label = copyLabel(' copy')
   for (let number = 2; labels.has(label); number += 1) {
-    label = `${source.label} copy ${number}`
+    label = copyLabel(` copy ${number}`)
   }
   const copy = [...links.value]
   copy.splice(index + 1, 0, { ...source, label, isPrimary: false })
@@ -449,6 +452,12 @@ watchEffect(() => {
 })
 
 function buildBody(confirmDuplicates: boolean) {
+  const managedLinkSorts = new Map(
+    (props.creating ? [] : (props.entry?.links ?? []))
+      .filter((link) => locked(`links:${link.label}`))
+      .map((link) => [link.label, link.sort]),
+  )
+  const linkSorts = linkOrderSorts(links.value.map((link) => managedLinkSorts.get(link.label)))
   return {
     name: name.value,
     description: description.value,
@@ -457,7 +466,7 @@ function buildBody(confirmDuplicates: boolean) {
     host: host.value,
     sort: Number(sort.value) || 0,
     tags: tags.value,
-    links: links.value.map((link, index) => ({ ...link, sort: index, iconRef: link.iconRef })),
+    links: links.value.map((link, index) => ({ ...link, sort: linkSorts[index]! })),
     fields: fields.value.flatMap((field) => {
       if (field.type === 'secret') {
         return field.dirty ? [{ key: field.key, value: field.value }] : []

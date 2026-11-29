@@ -386,13 +386,11 @@ export function usePortal() {
     }
   }
 
-  function toggleSort(key: SortKey) {
-    if (sortKey.value === key) {
-      sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
-      return
-    }
-    sortKey.value = key
-    sortDirection.value = 'asc'
+  function toggleSort(key: Exclude<SortKey, 'manual'>) {
+    const sameColumn = sortKey.value === key
+    const descending = sameColumn && sortDirection.value === 'desc'
+    sortKey.value = descending ? 'manual' : key
+    sortDirection.value = sameColumn && !descending ? 'desc' : 'asc'
   }
 
   function listen() {

@@ -104,7 +104,7 @@ The same surface as a card. `repeat(auto-fill, minmax(140px, 1fr))`. Favicon 48p
 
 ### List
 
-The dense list stays: 36px rows, or 32px in compact density. One cell holds favicon, name, and host. Then links, description, field columns, and tags. Only a sorted column shows an arrow. There is no status column.
+The dense list stays: 36px rows, or 32px in compact density. One cell holds favicon, name, and host. Then links, description, field columns, and tags. Only a sorted column shows an arrow. Click the same column to cycle through ascending, descending and manual order. There is no status column.
 
 The tags cell shows as many whole badges as fit, then “+n”. It does not clip a badge through the middle of a word.
 

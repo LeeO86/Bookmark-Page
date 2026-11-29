@@ -955,8 +955,8 @@ test('focuses the query on load, keeps Shift+E and shows the sign-in hint only t
   await expect(query).toBeFocused()
   await signIn(page)
   const base = new URL(page.url()).origin
-  const hint = 'Credentials need a sign-in.'
-  const visitorContext = await browser.newContext()
+  const hint = 'Sign in to view device credentials and additional controls. '.repeat(4).trim()
+  const visitorContext = await browser.newContext({ viewport: { width: 320, height: 800 } })
   try {
     const saved = await page.request.patch(base + '/api/v1/settings', {
       headers: { origin: base },
@@ -975,7 +975,8 @@ test('focuses the query on load, keeps Shift+E and shows the sign-in hint only t
     const visitor = await visitorContext.newPage()
     await visitor.goto(base + '/', { waitUntil: 'networkidle' })
     await expect(visitor.getByTestId('sign-in-hint')).toHaveText(hint)
-    await expect(visitor.getByTestId('login-button')).toBeVisible()
+    await expect(visitor.getByTestId('login-button')).toBeInViewport({ ratio: 1 })
+    await expect(visitor.locator('.portal-banner h1')).toBeInViewport({ ratio: 1 })
   } finally {
     await visitorContext.close()
     await page.request.patch(base + '/api/v1/settings', {
@@ -1017,13 +1018,152 @@ test('reorders list rows by their handle and explains an inactive handle', async
     await expect(rows.nth(0)).toHaveAttribute('data-entry-id', ids[1]!)
     await page.reload({ waitUntil: 'networkidle' })
     await expect(rows.nth(0)).toHaveAttribute('data-entry-id', ids[1]!)
-    await page.getByRole('button', { name: /^Name/ }).click()
-    await expect(rows.nth(0).getByRole('button', { name: 'Drag to reorder' })).toHaveAttribute(
-      'title',
-      /Sorted by a column/,
-    )
+    const nameColumn = page.getByRole('button', { name: /^Name/ })
+    const firstHandle = rows.nth(0).getByRole('button', { name: 'Drag to reorder' })
+    await nameColumn.click()
+    await expect(firstHandle).toHaveAttribute('title', /Sorted by a column/)
+    await expect(firstHandle).toHaveAttribute('draggable', 'false')
+    await nameColumn.click()
+    await nameColumn.click()
+    await expect(nameColumn).toHaveText('Name')
+    await expect(firstHandle).toHaveAttribute('draggable', 'true')
+    await expect(rows.nth(0)).toHaveAttribute('data-entry-id', ids[1]!)
   } finally {
     for (const id of ids)
       await page.request.delete(base + '/api/v1/entries/' + id, { headers: { origin: base } })
+  }
+})
+
+test('reorders within the rendered group without writing to other groups', async ({
+  page,
+  goto,
+}) => {
+  await goto('/', { waitUntil: 'networkidle' })
+  await signIn(page)
+  const base = new URL(page.url()).origin
+  const headers = { origin: base }
+  const ids: string[] = []
+  try {
+    for (const [name, sort, groups] of [
+      ['Grouped first', 10, ['Alpha']],
+      ['Grouped second', 40, ['Alpha']],
+      ['Grouped third', 20, ['Beta']],
+      ['Grouped fourth', 30, ['Beta']],
+      ['Grouped shared', 50, ['Alpha', 'Beta']],
+    ] as const) {
+      const response = await page.request.post(base + '/api/v1/entries', {
+        headers,
+        data: {
+          name,
+          sort,
+          tags: ['type:grouped-order', ...groups.map((group) => 'group:' + group)],
+        },
+      })
+      expect(response.ok(), await response.text()).toBe(true)
+      ids.push((await response.json()).entry.id)
+    }
+    await page.goto(base + '/?view=list&q=type%3Agrouped-order', { waitUntil: 'networkidle' })
+    await page.getByRole('button', { name: 'Group', exact: true }).click()
+    await page.getByRole('menuitem', { name: /^group$/i }).click()
+    const groupRows = (name: string) =>
+      page
+        .locator('section')
+        .filter({ has: page.locator('button.section-heading').filter({ hasText: name }) })
+        .locator('tr[data-entry-id]')
+    const alpha = groupRows('Alpha')
+    const beta = groupRows('Beta')
+    await expect(alpha).toHaveCount(3)
+    await expect(beta).toHaveCount(3)
+    await page.keyboard.press('Shift+E')
+    const handle = (rows: typeof alpha, index: number) =>
+      rows.nth(index).getByRole('button', { name: 'Drag to reorder' })
+    await handle(beta, 1).dragTo(handle(beta, 0))
+    await expect(beta.first()).toHaveAttribute('data-entry-id', ids[3]!)
+    await handle(beta, 0).dragTo(handle(alpha, 0))
+    for (const [index, sort] of [10, 40, 30, 20, 50].entries()) {
+      const saved = await page.request.get(base + '/api/v1/entries/' + ids[index])
+      expect(await saved.json()).toMatchObject({ sort })
+    }
+  } finally {
+    await page.request.patch(base + '/api/v1/preferences', {
+      headers,
+      data: { groupModes: { all: null } },
+    })
+    for (const id of ids) await page.request.delete(base + '/api/v1/entries/' + id, { headers })
+  }
+})
+
+test('duplicates a managed link between managed neighbours and saves the copy', async ({
+  page,
+  goto,
+}) => {
+  await goto('/', { waitUntil: 'networkidle' })
+  await signIn(page)
+  const base = new URL(page.url()).origin
+  const headers = { origin: base }
+  const sync = base + '/api/v1/scopes/managed-link-fixture/sync'
+  const created = await page.request.post(sync, {
+    headers,
+    data: {
+      entries: [
+        {
+          externalKey: 'device',
+          name: 'Managed link fixture',
+          tags: ['type:managed-link-fixture'],
+          links: [
+            {
+              label: 'Control',
+              urlTemplate: 'https://control.example/',
+              isPrimary: true,
+              type: 'web',
+              sort: -40,
+            },
+            {
+              label: 'Monitor',
+              urlTemplate: 'https://monitor.example/',
+              isPrimary: false,
+              type: 'web',
+              sort: -39,
+            },
+          ],
+        },
+      ],
+    },
+  })
+  expect(created.ok(), await created.text()).toBe(true)
+  try {
+    await page.goto(base + '/?view=list&q=type%3Amanaged-link-fixture', {
+      waitUntil: 'networkidle',
+    })
+    await page.keyboard.press('Shift+E')
+    await page.getByTestId('edit-entry').click()
+    const labels = page.getByPlaceholder('Label', { exact: true })
+    await expect(labels.first()).toHaveAttribute('readonly', '')
+    await page.getByRole('button', { name: 'Duplicate', exact: true }).first().click()
+    await expect(labels.nth(1)).toHaveValue('Control copy')
+    const copyUrl = page.getByPlaceholder('URL template', { exact: true }).nth(1)
+    await expect(copyUrl).toHaveValue('https://control.example/')
+    await copyUrl.fill('https://control.example:8080/')
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (reply) => reply.request().method() === 'PATCH' && reply.url().includes('/api/v1/entries/'),
+      ),
+      page.getByTestId('save-entry').click(),
+    ])
+    expect(saved.ok(), await saved.text()).toBe(true)
+    const { entry } = await saved.json()
+    const reloaded = await page.request.get(base + '/api/v1/entries/' + entry.id)
+    expect((await reloaded.json()).links).toMatchObject([
+      { label: 'Control', sort: -40, isPrimary: true },
+      {
+        label: 'Control copy',
+        sort: -39,
+        isPrimary: false,
+        urlTemplate: 'https://control.example:8080/',
+      },
+      { label: 'Monitor', sort: -39, isPrimary: false },
+    ])
+  } finally {
+    await page.request.post(sync, { headers, data: { entries: [], purge: true } })
   }
 })

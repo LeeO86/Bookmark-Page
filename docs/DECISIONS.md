@@ -429,10 +429,15 @@ is managed by a scope. A scope sync that no longer sends an attribute now releas
 it (managed paths are compared, not only values), so an import can hand the order
 over to editors.
 
+A drop is local to the rendered group, even when an entry appears in several
+groups. Manual order is the third step in the column header's ascending,
+descending and manual cycle.
+
 **Decision:** Managed text inputs in the entry editor are read-only rather than
 disabled, so values can be selected and copied, and a link can be duplicated into a
 new editable link. Link cards are dragged by a handle so text selection inside them
-works.
+works. Managed links retain their stored sort values. When no integer slot is
+available, equal sort values retain the order submitted by the editor.
 
 **Decision:** On devices with a fine pointer the query bar is focused after the
 page loads. Until the visitor types or leaves it, Shift+E keeps toggling edit mode,
@@ -442,3 +447,4 @@ so the existing shortcut still works right after loading.
 is shown next to the Sign in button to visitors who are not signed in, for example
 to say which fields need a sign-in. It is an ordinary database setting, so backups
 carry it without a migration.
+On narrow screens the hint and Sign in button share a row below the branding.

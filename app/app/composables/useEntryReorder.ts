@@ -3,10 +3,11 @@ import { apiFetch } from '../utils/api'
 import { isPathLocked, reorderedSorts } from '../utils/view'
 
 /** Drag-and-drop reordering of entries in edit mode, shared by the list, card and tile views. */
-export function useEntryReorder() {
+export function useEntryReorder(entries: () => readonly PortalEntry[]) {
   const portal = usePortal()
   const toast = useToast()
-  const dragging = useState<string | null>('portal-reorder-entry', () => null)
+  // Each rendered group owns its drag. Entries can appear in more than one group.
+  const dragging = ref<string | null>(null)
 
   /** Whether the drag handle is shown at all. */
   const active = computed(() => portal.editMode.value && portal.canWrite.value)
@@ -21,7 +22,7 @@ export function useEntryReorder() {
   }
 
   function start(event: DragEvent, entry: PortalEntry) {
-    if (blockedReason(entry)) {
+    if (!active.value || blockedReason(entry)) {
       event.preventDefault()
       return
     }
@@ -47,7 +48,7 @@ export function useEntryReorder() {
     const sourceId = dragging.value
     dragging.value = null
     if (!sourceId || sourceId === target.id || !active.value) return
-    const rows = portal.visibleEntries.value
+    const rows = entries()
     const from = rows.findIndex((entry) => entry.id === sourceId)
     const to = rows.findIndex((entry) => entry.id === target.id)
     if (from < 0 || to < 0) return
@@ -85,5 +86,5 @@ export function useEntryReorder() {
     }
   }
 
-  return { active, blockedReason, start, over, end, drop, dragging }
+  return { active, blockedReason, start, over, end, drop }
 }

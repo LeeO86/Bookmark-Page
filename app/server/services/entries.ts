@@ -1563,7 +1563,13 @@ function hydrate(db: Db, rows: Array<typeof entries.$inferSelect>): LoadedEntry[
     .innerJoin(tags, eq(tags.id, entryTags.tagId))
     .where(inArray(entryTags.entryId, ids))
     .all()
-  const linkRows = db.select().from(links).where(inArray(links.entryId, ids)).all()
+  // Preserve the submitted order when a link has the same sort as a managed neighbour.
+  const linkRows = db
+    .select()
+    .from(links)
+    .where(inArray(links.entryId, ids))
+    .orderBy(sql`${links}.rowid`)
+    .all()
   const valueRows = db.select().from(fieldValues).where(inArray(fieldValues.entryId, ids)).all()
   const definitions = new Map(
     db

@@ -313,7 +313,14 @@ function onKeydown(event: KeyboardEvent) {
     <a href="#devices" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2">
       Skip to devices
     </a>
-    <header class="portal-banner flex items-center justify-between gap-4 px-4 py-4 md:px-6">
+    <header
+      class="portal-banner flex items-center justify-between gap-4 px-4 py-4 md:px-6"
+      :class="
+        portal.actor.value.role === 'anonymous' && portal.settings.value?.signInHint
+          ? 'flex-wrap sm:flex-nowrap'
+          : ''
+      "
+    >
       <div class="flex min-w-0 items-center gap-4">
         <img
           :src="logoSrc"
@@ -371,10 +378,14 @@ function onKeydown(event: KeyboardEvent) {
           <span class="sr-only">{{ portal.actor.value.label }}</span>
         </UButton>
       </UDropdownMenu>
-      <div v-else class="flex shrink-0 items-center gap-3">
+      <div
+        v-else
+        class="flex min-w-0 items-center justify-between gap-3"
+        :class="portal.settings.value?.signInHint ? 'w-full sm:w-auto' : 'shrink-0'"
+      >
         <p
           v-if="portal.settings.value?.signInHint"
-          class="max-w-56 text-right text-xs text-muted sm:max-w-72 sm:text-sm"
+          class="min-w-0 text-xs text-muted wrap-anywhere sm:max-w-72 sm:text-right sm:text-sm"
           data-testid="sign-in-hint"
         >
           {{ portal.settings.value.signInHint }}

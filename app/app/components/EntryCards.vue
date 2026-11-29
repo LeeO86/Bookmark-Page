@@ -2,13 +2,13 @@
 import type { PortalEntry } from '../types/portal'
 import { primaryLink, statusTooltip } from '../utils/links'
 
-defineProps<{ entries: PortalEntry[] }>()
+const props = defineProps<{ entries: PortalEntry[] }>()
 defineEmits<{
   edit: [entry: PortalEntry]
   history: [entry: PortalEntry]
 }>()
 const portal = usePortal()
-const reorder = useEntryReorder()
+const reorder = useEntryReorder(() => props.entries)
 const menu = useEntryMenu()
 const activation = useEntryActivation()
 
