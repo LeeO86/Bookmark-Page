@@ -983,6 +983,9 @@ test('shows filters as pills inside the query bar and keeps free text editable',
 
     // Words stay text; a typed filter becomes a pill once it is finished.
     await query.pressSequentially('device state:online ')
+    // Focus is drawn around the whole bar, pills included, not around the input.
+    await expect(bar).toHaveCSS('outline-style', 'solid')
+    await expect(query).toHaveCSS('outline-style', 'none')
     await expect(pills).toHaveCount(2)
     await expect(pills.nth(1)).toHaveText(/^Online\s*×\s*$/)
     await expect(query).toHaveValue('device ')

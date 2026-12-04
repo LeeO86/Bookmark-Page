@@ -224,7 +224,7 @@ void emit
 
 <template>
   <div
-    class="relative min-w-0 flex-1 rounded-2xl border border-default bg-default px-3 py-2 shadow-sm"
+    class="query-bar relative min-w-0 flex-1 rounded-2xl border border-default bg-default px-3 py-2 shadow-sm"
     data-testid="query-bar"
     :data-query="portal.queryText.value"
   >
