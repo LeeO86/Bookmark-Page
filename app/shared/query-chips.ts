@@ -35,6 +35,70 @@ export function removeQueryChip(input: string, index: number): string {
   return chipsToQuery(parsed.chips.filter((_, chipIndex) => chipIndex !== index))
 }
 
+export interface QueryPillSplit {
+  /** Filter terms (tags, `state:`, `is:`, `has:`, also negated), shown as pills. */
+  pills: string[]
+  /** The free text: words and phrases, or the whole query when it isn't simple. */
+  text: string
+  /** False for OR, parentheses and invalid queries, which stay one piece of text. */
+  simple: boolean
+}
+
+/**
+ * Split a query for the query bar. In a simple query (terms joined by AND only) the
+ * filter terms become pills and the words and phrases stay text; their order doesn't
+ * matter there. Other queries keep their exact text and get no pills.
+ */
+export function splitQueryPills(input: string): QueryPillSplit {
+  if (simpleFacetTerms(input) === null) {
+    return { pills: [], text: input, simple: false }
+  }
+  const chips = scanChips(input)
+  const isPill = (chip: QueryChip) => chip.kind !== 'text' && chip.kind !== 'group'
+  return {
+    pills: chips.filter(isPill).map((chip) => chip.text),
+    text: chips
+      .filter((chip) => !isPill(chip))
+      .map((chip) => chip.text)
+      .join(' '),
+    simple: true,
+  }
+}
+
+/** The query of the pills and the text being typed; the text is kept as typed. */
+export function joinQueryPills(pills: readonly string[], text: string): string {
+  const head = pills.join(' ')
+  if (!head) return text
+  return text.trim() ? `${head} ${text.trimStart()}` : head
+}
+
+const stateNames = { online: 'Online', offline: 'Offline', unknown: 'Unknown' } as const
+
+/**
+ * The name a query-bar pill shows for a filter term: the same name as the sidebar row
+ * (`state:online` is "Online", `group:"Control Room"` the tag's display name, a plain
+ * tag "#name"). Terms without a sidebar row keep their text. Negated terms read "not …".
+ */
+export function queryPillLabel(
+  term: string,
+  tags: readonly { namespace: string | null; value: string; displayLabel: string | null }[],
+): string {
+  const negation = /^(?:NOT\s+|-\s*)/i.exec(term)
+  const bare = negation ? term.slice(negation[0].length) : term
+  const parsed = parseQuery(bare)
+  let label = bare
+  if (parsed.ok && parsed.ast?.type === 'state') {
+    label = stateNames[parsed.ast.value]
+  } else if (parsed.ok && parsed.ast?.type === 'tag' && !parsed.ast.wildcard) {
+    const { namespace, value } = parsed.ast
+    const tag = tags.find((item) => item.namespace === namespace && item.value === value)
+    if (tag) {
+      label = (namespace === null ? '#' : '') + (tag.displayLabel || tag.value)
+    }
+  }
+  return negation ? `not ${label}` : label
+}
+
 export function chipsToQuery(chips: readonly QueryChip[]): string {
   return chips
     .map((chip, index) => (index > 0 && chip.join === 'or' ? `OR ${chip.text}` : chip.text))

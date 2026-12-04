@@ -3,12 +3,16 @@ import {
   appendQueryTerm,
   applySuggestion,
   combineQueries,
+  joinQueryPills,
   queryChips,
+  queryPillLabel,
   removeQueryChip,
   queryHasTerm,
   toggleQueryTerm,
+  splitQueryPills,
   suggestQuery,
 } from '../../shared/query-chips'
+import { parseQuery } from '../../shared/query'
 
 describe('query chips', () => {
   it('splits terms, joins, and negation', () => {
@@ -76,5 +80,57 @@ describe('query chips', () => {
     expect(toggleQueryTerm('room:a OR room:b', 'type:audio', 'and')).toBe(
       '(room:a OR room:b) type:audio',
     )
+  })
+
+  it('splits simple queries into filter pills and free text', () => {
+    expect(splitQueryPills('state:online cisco group:"Control Room"')).toEqual({
+      pills: ['state:online', 'group:"Control Room"'],
+      text: 'cisco',
+      simple: true,
+    })
+    expect(
+      splitQueryPills('-group:Lab NOT #spare "core switch" -mixer AND has:note is:up'),
+    ).toEqual({
+      pills: ['-group:Lab', 'NOT #spare', 'has:note', 'is:up'],
+      text: '"core switch" -mixer',
+      simple: true,
+    })
+    expect(splitQueryPills('')).toEqual({ pills: [], text: '', simple: true })
+    for (const query of ['state:online OR cisco', '(group:a OR group:b) cisco', 'group:"Control']) {
+      expect(splitQueryPills(query)).toEqual({ pills: [], text: query, simple: false })
+    }
+  })
+
+  it('joins pills and the typed text without changing the query', () => {
+    expect(joinQueryPills([], 'cisco ')).toBe('cisco ')
+    expect(joinQueryPills(['state:online'], '')).toBe('state:online')
+    expect(joinQueryPills(['state:online'], '   ')).toBe('state:online')
+    expect(joinQueryPills(['state:online', '-#spare'], ' cisco ')).toBe(
+      'state:online -#spare cisco ',
+    )
+    const query = 'cisco group:"Control Room" -"core switch" state:offline'
+    const split = splitQueryPills(query)
+    const joined = joinQueryPills(split.pills, split.text)
+    expect(joined).toBe('group:"Control Room" state:offline cisco -"core switch"')
+    expect(splitQueryPills(joined)).toEqual(split)
+    expect(parseQuery(joined).ok).toBe(true)
+  })
+
+  it('names pills like the sidebar rows', () => {
+    const tags = [
+      { namespace: 'group', value: 'Control Room', displayLabel: null },
+      { namespace: 'room', value: 'ctl-a', displayLabel: 'Control A' },
+      { namespace: null, value: 'labor', displayLabel: 'Labor' },
+    ]
+    expect(queryPillLabel('state:online', tags)).toBe('Online')
+    expect(queryPillLabel('-state:offline', tags)).toBe('not Offline')
+    expect(queryPillLabel('NOT state:unknown', tags)).toBe('not Unknown')
+    expect(queryPillLabel('group:"Control Room"', tags)).toBe('Control Room')
+    expect(queryPillLabel('room:ctl-a', tags)).toBe('Control A')
+    expect(queryPillLabel('#labor', tags)).toBe('#Labor')
+    expect(queryPillLabel('-#labor', tags)).toBe('not #Labor')
+    for (const term of ['group:Nope', 'group:Con*', 'is:up', 'has:note', 'room:CTL-A']) {
+      expect(queryPillLabel(term, tags)).toBe(term)
+    }
   })
 })

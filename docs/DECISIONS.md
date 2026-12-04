@@ -407,6 +407,27 @@ passes the exact SHA to every checkout and verifies app/collection versions.
 The application source/tag and collection archive remain unchanged. This
 infrastructure-only commit does not change product behaviour or its version.
 
+## 2026-12-04 — Filter pills inside the query bar
+
+**Context:** The query bar repeated every term of the query as a chip on a second
+line, so a sidebar filter appeared twice and the bar doubled in height. Users
+asked for the filters as pills in the bar itself, with a small × to remove them.
+
+**Decision:** In a simple query (terms joined by AND) the filter terms (tags,
+`state:`, `is:`, `has:`, also negated) are pills inside the bar, before the input;
+words and phrases stay in the input. A typed filter becomes a pill when it is
+finished (space at the end, Enter, a suggestion, or leaving the bar), not while it
+is being typed. Backspace in the empty input turns the last pill back into text.
+Pills use the sidebar's names, with the query term as tooltip. A query with OR or
+parentheses is shown as plain text without pills, because a row of pills cannot
+show its grouping; its terms are removed by editing the text.
+
+The query is still one string: the URL, saved tabs, the API and Ansible are
+unchanged. Inside a simple query the order of terms has no meaning, so the bar
+writes pills first and free text after them.
+
+**Reason:** One line and no duplicates, while power users keep the full language.
+
 ## 2026-11-29 — Portal feedback: stable sidebar, reordering, editing managed entries
 
 **Decision:** Sidebar values keep a fixed alphabetical order (natural number order)

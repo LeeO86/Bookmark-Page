@@ -158,7 +158,8 @@ term     := ns ":" value                    # namespaced tag, value may end with
 - Free text matches name, description, host, link labels and URLs, and values of
   searchable non-secret fields the caller may view.
 - Example: `type:audio (room:studio1 OR room:studio2) -status:spare lawo`.
-- UI: a query bar that shows parsed terms as chips (tag chips coloured by namespace),
+- UI: a query bar that shows the filter terms of a simple AND query as pills inside the
+  bar (coloured by namespace, removable; OR and parentheses stay text),
   with autocomplete for namespaces and values and inline syntax errors. Clicking a tag in
   the sidebar selects it, replaces a single selection in that namespace, or removes it.
   Alt/Option-click toggles it negated; Shift-click toggles it with OR.
