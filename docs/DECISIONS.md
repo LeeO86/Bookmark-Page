@@ -469,3 +469,18 @@ is shown next to the Sign in button to visitors who are not signed in, for examp
 to say which fields need a sign-in. It is an ordinary database setting, so backups
 carry it without a migration.
 On narrow screens the hint and Sign in button share a row below the branding.
+
+## 2026-12-05 — Query completion and preserving typed expressions
+
+The query editor checks that each scanned pill matches a whole term in the
+parsed expression. It keeps the original text when it cannot split the query
+safely, including chained negations. Removing the last pill also removes an
+explicit connector that linked it to the draft. The URL and the server still
+use the same query language.
+
+Completion uses the token at the caret. Plain status words suggest the
+corresponding `state:` filter. `AND` and `OR` require a complete left expression
+in the current group, and `NOT` can introduce a term. Up and Down move the
+highlight, and Tab, Space and Enter accept the highlighted suggestion while
+the list is open. Escape dismisses it so a user can search for the literal
+word. Horizontal arrow keys edit the query while its input has focus.

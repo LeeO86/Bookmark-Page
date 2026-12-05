@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { parseQuery } from '#shared/query'
 import {
+  activeQueryToken,
   applySuggestion,
   chipKind,
   joinQueryPills,
   queryChips,
   queryPillLabel,
   splitQueryPills,
-  suggestionToken,
   suggestQuery,
 } from '#shared/query-chips'
 import { contrastingForeground } from '#shared/theme'
@@ -24,6 +24,7 @@ const highlight = ref(0)
 const initial = splitQueryPills(portal.queryText.value)
 const pills = ref<string[]>(initial.pills)
 const draft = ref(initial.text)
+const caret = ref(initial.text.length)
 let emitted: string | null = null
 
 watch(
@@ -34,11 +35,11 @@ watch(
     const split = splitQueryPills(value)
     pills.value = split.pills
     draft.value = split.text
+    caret.value = split.text.length
   },
 )
 
 const parsed = computed(() => queryChips(portal.queryText.value))
-const token = computed(() => suggestionToken(draft.value))
 const shownPills = computed(() =>
   pills.value.map((term, index) => ({
     term,
@@ -49,19 +50,23 @@ const shownPills = computed(() =>
 )
 const suggestions = computed(() =>
   suggestQuery(
-    token.value,
+    draft.value,
     portal.tags.value.map((tag) => tag.label),
     portal.fields.value
       .filter((field) => field.type !== 'secret' && field.searchable)
       .map((field) => field.key),
+    caret.value,
+    pills.value,
   ),
 )
+const suggestionsVisible = computed(
+  () => portal.suggestionsOpen.value && suggestions.value.length > 0,
+)
+const optionId = (index: number) => `portal-query-option-${index}`
 
 watch(suggestions, (items) => {
   highlight.value = 0
-  if (import.meta.client) {
-    portal.suggestionsOpen.value = items.length > 0 && document.activeElement === input.value
-  }
+  if (items.length === 0) portal.suggestionsOpen.value = false
 })
 
 function chipColour(kind: string): string {
@@ -95,13 +100,13 @@ function colour(text: string): string | undefined {
   return portal.namespaces.value.find((namespace) => namespace.name === name)?.colour
 }
 
-async function update(nextPills: string[], nextDraft: string) {
+function update(nextPills: string[], nextDraft: string) {
   pills.value = nextPills
   draft.value = nextDraft
   const query = joinQueryPills(nextPills, nextDraft)
   if (query === portal.queryText.value) return
   emitted = query
-  await portal.setQuery(query)
+  void portal.setQuery(query)
 }
 
 /**
@@ -109,53 +114,82 @@ async function update(nextPills: string[], nextDraft: string) {
  * quote, a trailing OR) stays as typed; a query with OR or parentheses becomes text,
  * pills included, because pills can't show its grouping.
  */
-async function commit(keepSpace: boolean) {
+function commit(keepSpace: boolean) {
   const query = joinQueryPills(pills.value, draft.value)
   if (!parseQuery(query).ok) {
-    await update(pills.value, draft.value)
+    update(pills.value, draft.value)
     return
   }
   const split = splitQueryPills(query)
   const text = split.simple && keepSpace && split.text ? `${split.text} ` : split.text
-  await update(split.pills, text)
+  caret.value = text.length
+  update(split.pills, text)
 }
 
-async function onInput(event: Event) {
+function onInput(event: Event) {
   const field = event.target as HTMLInputElement
-  // Decided before any await: later keystrokes must not be committed by this one.
-  const finished = /\s$/.test(field.value) && field.selectionStart === field.value.length
+  caret.value = field.selectionStart ?? field.value.length
+  const composing = (event as InputEvent).isComposing
+  const finished =
+    !composing && /[ \t\r\n]$/.test(field.value) && caret.value === field.value.length
   draft.value = field.value
   if (finished) {
-    await commit(true)
+    commit(true)
   } else {
-    await update(pills.value, field.value)
+    update(pills.value, field.value)
   }
-  portal.suggestionsOpen.value = suggestions.value.length > 0
+  highlight.value = 0
+  portal.suggestionsOpen.value = !composing && suggestions.value.length > 0
 }
 
-async function choose(suggestion: string) {
-  draft.value = applySuggestion(draft.value, suggestion)
-  await commit(true)
+function choose(suggestion: string) {
+  const field = input.value
+  if (!field) return
+  const { end } = activeQueryToken(draft.value, caret.value)
+  const tailLength = draft.value.length - end
+  const completed = applySuggestion(draft.value, suggestion, caret.value)
+  if (tailLength === 0) {
+    draft.value = completed + ' '
+    caret.value = draft.value.length
+    commit(true)
+  } else {
+    caret.value = completed.length - tailLength
+    update(pills.value, completed)
+    positionCaret(field)
+  }
   portal.suggestionsOpen.value = false
-  input.value?.focus()
 }
 
-async function removePill(index: number) {
-  await update(
-    pills.value.filter((_, item) => item !== index),
-    draft.value,
-  )
+function removePill(index: number) {
+  const remaining = pills.value.filter((_, item) => item !== index)
+  // An explicit leading connector belonged to the removed left operand.
+  const text = remaining.length
+    ? draft.value
+    : draft.value.replace(/^[ \t\r\n]*(?:AND|OR)(?=[ \t\r\n()"]|$)[ \t\r\n]*/i, '')
+  if (text !== draft.value) caret.value = text.length
+  update(remaining, text)
+  portal.suggestionsOpen.value = false
 }
 
 /** Backspace in an empty input turns the last pill back into text to edit. */
-async function reopenLastPill(event: KeyboardEvent) {
+function reopenLastPill(event: KeyboardEvent) {
   const field = event.target as HTMLInputElement
   if (draft.value !== '' || field.selectionEnd !== 0 || pills.value.length === 0) return
   event.preventDefault()
   const last = pills.value[pills.value.length - 1]!
-  await update(pills.value.slice(0, -1), last)
-  await nextTick()
-  field.setSelectionRange(last.length, last.length)
+  caret.value = last.length
+  update(pills.value.slice(0, -1), last)
+  positionCaret(field)
+}
+
+function positionCaret(field: HTMLInputElement) {
+  const text = draft.value
+  const position = caret.value
+  void nextTick(() => {
+    if (document.activeElement === field && draft.value === text && caret.value === position) {
+      field.setSelectionRange(position, position)
+    }
+  })
 }
 
 function focusInput(event: MouseEvent) {
@@ -163,42 +197,48 @@ function focusInput(event: MouseEvent) {
 }
 
 function onKeydown(event: KeyboardEvent) {
+  if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
   if (event.key === 'Backspace') {
-    void reopenLastPill(event)
+    reopenLastPill(event)
     return
   }
-  if (event.key === 'ArrowDown' && suggestions.value.length > 0) {
+  if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && suggestions.value.length > 0) {
     event.preventDefault()
     event.stopPropagation()
-    highlight.value = (highlight.value + 1) % suggestions.value.length
+    const size = suggestions.value.length
+    const step = event.key === 'ArrowDown' ? 1 : -1
+    highlight.value = suggestionsVisible.value
+      ? (highlight.value + step + size) % size
+      : step === 1
+        ? 0
+        : size - 1
     portal.suggestionsOpen.value = true
+    void nextTick(() =>
+      document.getElementById(optionId(highlight.value))?.scrollIntoView({ block: 'nearest' }),
+    )
     return
   }
-  if (event.key === 'ArrowUp' && suggestions.value.length > 0) {
-    event.preventDefault()
-    event.stopPropagation()
-    highlight.value = (highlight.value - 1 + suggestions.value.length) % suggestions.value.length
-    portal.suggestionsOpen.value = true
-    return
-  }
-  if (event.key === 'Enter' && portal.suggestionsOpen.value) {
+  const field = event.target as HTMLInputElement
+  if (
+    (event.key === 'Tab' || event.key === ' ' || event.key === 'Enter') &&
+    suggestionsVisible.value &&
+    field.selectionStart === field.selectionEnd
+  ) {
     event.preventDefault()
     event.stopPropagation()
     const suggestion = suggestions.value[highlight.value]
-    if (suggestion) {
-      void choose(suggestion)
-    }
+    if (suggestion) choose(suggestion)
     return
   }
   if (event.key === 'Enter') {
     // The page still handles Enter (it opens the selected entry).
-    void commit(false)
+    commit(false)
     return
   }
   if (event.key === 'Escape') {
     event.preventDefault()
     event.stopPropagation()
-    if (portal.suggestionsOpen.value) {
+    if (suggestionsVisible.value) {
       portal.suggestionsOpen.value = false
       return
     }
@@ -206,15 +246,18 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-function onFocus() {
+function onCaret(event: Event) {
+  const field = event.target as HTMLInputElement
+  const position = field.selectionStart ?? field.value.length
+  if (event.type !== 'focus' && position === caret.value) return
+  caret.value = position
+  highlight.value = 0
   portal.suggestionsOpen.value = suggestions.value.length > 0
 }
 
 function onBlur() {
-  void commit(false)
-  window.setTimeout(() => {
-    portal.suggestionsOpen.value = false
-  }, 150)
+  commit(false)
+  portal.suggestionsOpen.value = false
 }
 
 const emit = defineEmits<{ command: [] }>()
@@ -263,9 +306,17 @@ void emit
           class="min-w-24 flex-1 bg-transparent text-base outline-none"
           :placeholder="pills.length > 0 ? '' : 'Where do you want to go?'"
           autocomplete="off"
+          role="combobox"
+          aria-autocomplete="list"
+          :aria-expanded="suggestionsVisible"
+          :aria-controls="suggestionsVisible ? 'portal-query-suggestions' : undefined"
+          :aria-activedescendant="suggestionsVisible ? optionId(highlight) : undefined"
           @input="onInput"
           @keydown="onKeydown"
-          @focus="onFocus"
+          @focus="onCaret"
+          @click="onCaret"
+          @keyup="onCaret"
+          @select="onCaret"
           @blur="onBlur"
         />
       </div>
@@ -280,18 +331,25 @@ void emit
     </div>
     <p v-if="parsed.error" class="mt-1 text-xs text-error">{{ parsed.error.message }}</p>
     <ul
-      v-if="portal.suggestionsOpen.value && suggestions.length > 0"
+      v-if="suggestionsVisible"
+      id="portal-query-suggestions"
+      role="listbox"
+      aria-label="Query suggestions"
       class="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-md border border-default bg-elevated text-sm shadow"
     >
-      <li v-for="(suggestion, index) in suggestions" :key="suggestion">
-        <button
-          type="button"
-          class="block w-full px-2 py-1 text-left hover:bg-muted"
-          :class="index === highlight ? 'bg-muted' : ''"
-          @mousedown.prevent="choose(suggestion)"
-        >
-          {{ suggestion }}
-        </button>
+      <li
+        v-for="(suggestion, index) in suggestions"
+        :id="optionId(index)"
+        :key="suggestion"
+        role="option"
+        :aria-selected="index === highlight"
+        class="cursor-pointer px-2 py-1"
+        :class="index === highlight ? 'bg-muted' : ''"
+        @mouseenter="highlight = index"
+        @mousedown.prevent
+        @click="choose(suggestion)"
+      >
+        {{ suggestion }}
       </li>
     </ul>
   </div>

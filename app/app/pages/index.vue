@@ -278,10 +278,15 @@ function onKeydown(event: KeyboardEvent) {
     return
   }
   const arrows = ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']
-  if (arrows.includes(event.key) && (!typing || queryFocused)) {
-    if (queryFocused && portal.suggestionsOpen.value) {
-      return
-    }
+  const queryNavigation =
+    queryFocused &&
+    (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+    !portal.suggestionsOpen.value &&
+    !event.shiftKey &&
+    !event.altKey &&
+    !event.ctrlKey &&
+    !event.metaKey
+  if (arrows.includes(event.key) && (!typing || queryNavigation)) {
     event.preventDefault()
     const step = portal.viewMode.value === 'list' ? 1 : portal.columnCount.value
     portal.moveSelection(event.key === 'ArrowDown' || event.key === 'ArrowRight' ? step : -step)

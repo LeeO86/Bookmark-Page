@@ -160,7 +160,10 @@ term     := ns ":" value                    # namespaced tag, value may end with
 - Example: `type:audio (room:studio1 OR room:studio2) -status:spare lawo`.
 - UI: a query bar that shows the filter terms of a simple AND query as pills inside the
   bar (coloured by namespace, removable; OR and parentheses stay text),
-  with autocomplete for namespaces and values and inline syntax errors. Clicking a tag in
+  with autocomplete for namespaces, values, status aliases and Boolean operators.
+  While suggestions are shown, Up and Down move between them and Tab, Space or
+  Enter accepts the highlighted suggestion. Left and Right move the text cursor
+  inside the query input. The bar shows inline syntax errors. Clicking a tag in
   the sidebar selects it, replaces a single selection in that namespace, or removes it.
   Alt/Option-click toggles it negated; Shift-click toggles it with OR.
   Repeating the same selection removes all matching occurrences, including existing duplicates.

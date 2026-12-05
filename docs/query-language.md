@@ -31,6 +31,13 @@ A plain sidebar click selects a tag, switches a single selected value within its
 
 In the query bar, the filter terms of a simple AND query are pills before the input; words and phrases stay in the input. A typed filter becomes a pill after a space, Enter, a chosen suggestion, or when the bar loses focus. The × removes a pill, and Backspace in the empty input turns the last pill back into text. A query with OR or parentheses is shown as plain text.
 
+Type `online`, `offline` or `unknown` to get the corresponding `state:`
+suggestion. Typing an operator prefix offers `AND` or `OR` after a complete
+left expression, or `NOT` before a term. Up and Down highlight a suggestion.
+Tab, Space or Enter accepts the highlighted item. Press Escape to dismiss the
+menu if you want to keep the text you typed. Left and Right move the cursor
+within the input.
+
 Quote only a tag's value when it contains spaces or punctuation: `group:"Control Room"`, `room:"A (north)"`, or `#"plain tag"`. Escape quotes and backslashes inside values with a backslash. A fully quoted string such as `"group:Control Room"` remains a free-text phrase. Sidebar shortcuts and autocomplete produce the quoted-value syntax automatically.
 
 Sidebar counts ignore their own namespace's terms for a simple top-level AND

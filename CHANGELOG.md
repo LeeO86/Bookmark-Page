@@ -8,6 +8,10 @@
   their ×. Words stay editable text; a typed filter becomes a pill once it is
   finished, and Backspace in the empty input reopens the last pill as text.
   Queries with OR or parentheses stay plain text.
+- Complete status words such as `online` to `state:online` and offer Boolean
+  operators in the query bar. Use Up and Down to choose a suggestion and Tab,
+  Space or Enter to accept it. Preserve the entered query when it cannot safely
+  be split into pills.
 
 ## 2.5.0 — 2026-11-29
 

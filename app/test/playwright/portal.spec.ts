@@ -1020,6 +1020,114 @@ test('shows filters as pills inside the query bar and keeps free text editable',
   }
 })
 
+test('preserves grouped query syntax during pill editing and allows moving the caret', async ({
+  page,
+  goto,
+}) => {
+  await goto('/?q=NOT+NOT+group%3AStudio', { waitUntil: 'networkidle' })
+  const base = new URL(page.url()).origin
+  const bar = page.getByTestId('query-bar')
+  const query = page.getByTestId('query-input')
+  const pills = page.getByTestId('query-pill')
+  await query.focus()
+  await query.blur()
+  await expect(bar).toHaveAttribute('data-query', 'NOT NOT group:Studio')
+  await expect(query).toHaveValue('NOT NOT group:Studio')
+
+  await page.goto(base + '/?q=group%3AStudio', { waitUntil: 'networkidle' })
+  await query.press('Backspace')
+  await expect(pills).toHaveCount(0)
+  await expect(query).toHaveValue('group:Studio')
+  const position = () => query.evaluate((element: HTMLInputElement) => element.selectionStart)
+  await expect.poll(position).toBe('group:Studio'.length)
+  await query.press('ArrowLeft')
+  await expect.poll(position).toBe('group:Studi'.length)
+  await query.press('ArrowRight')
+  await expect.poll(position).toBe('group:Studio'.length)
+  await query.press('Space')
+  await expect(pills).toHaveCount(1)
+
+  await query.fill('OR mixer')
+  await expect(bar).toHaveAttribute('data-query', 'group:Studio OR mixer')
+  await pills.getByRole('button').click()
+  await expect(bar).toHaveAttribute('data-query', 'mixer')
+  await expect(query).toHaveValue('mixer')
+})
+
+test('completes state aliases and boolean operators with arrows, Tab, Space and Enter', async ({
+  page,
+  goto,
+}) => {
+  await goto('/', { waitUntil: 'networkidle' })
+  const bar = page.getByTestId('query-bar')
+  const query = page.getByTestId('query-input')
+  const pills = page.getByTestId('query-pill')
+  const selected = page.getByRole('option', { selected: true })
+
+  await query.fill('online')
+  await expect(selected).toHaveText('state:online')
+  await query.press('Space')
+  await expect(pills).toHaveAttribute('data-term', 'state:online')
+  await expect(query).toBeFocused()
+  await expect(query).toHaveAttribute('aria-expanded', 'false')
+  await query.press('Escape')
+
+  await query.fill('state:o')
+  await expect(selected).toHaveText('state:online')
+  await query.press('ArrowDown')
+  await expect(selected).toHaveText('state:offline')
+  await query.press('ArrowUp')
+  await expect(selected).toHaveText('state:online')
+  await query.press('ArrowDown')
+  await query.press('Tab')
+  await expect(pills).toHaveAttribute('data-term', 'state:offline')
+  await expect(query).toBeFocused()
+
+  await query.fill('o')
+  await expect(selected).toHaveText('OR')
+  await query.press('Enter')
+  await expect(query).toHaveValue('OR ')
+  await query.pressSequentially('online')
+  await query.press('Enter')
+  await expect(pills).toHaveCount(0)
+  await expect(bar).toHaveAttribute('data-query', /^state:offline OR state:online\s*$/)
+  await query.press('Escape')
+
+  await query.fill('mixer a')
+  await expect(selected).toHaveText('AND')
+  await query.press('Tab')
+  await expect(query).toHaveValue('mixer AND ')
+  await query.pressSequentially('no')
+  await expect(selected).toHaveText('NOT')
+  await query.press('Space')
+  await query.pressSequentially('offline')
+  await expect(selected).toHaveText('state:offline')
+  await query.press('Space')
+  await expect(pills).toHaveAttribute('data-term', 'NOT state:offline')
+  await expect(query).toHaveValue('mixer ')
+
+  await query.fill('online')
+  await expect(selected).toHaveText('state:online')
+  await query.press('Escape')
+  await query.press('Space')
+  await expect(query).toHaveValue('online ')
+  await query.press('Tab')
+  await expect(query).not.toBeFocused()
+
+  await query.focus()
+  await query.press('Escape')
+  await query.fill('onl AND mixer')
+  await query.press('Home')
+  await query.press('ArrowRight')
+  await query.press('ArrowRight')
+  await query.press('ArrowRight')
+  await page.getByRole('option', { name: 'state:online', exact: true }).click()
+  await expect(query).toHaveValue('state:online AND mixer')
+  await expect
+    .poll(() => query.evaluate((element: HTMLInputElement) => element.selectionStart))
+    .toBe('state:online'.length)
+})
+
 test('focuses the query on load, keeps Shift+E and shows the sign-in hint only to visitors', async ({
   page,
   goto,

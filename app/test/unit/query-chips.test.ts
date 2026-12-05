@@ -116,6 +116,33 @@ describe('query chips', () => {
     expect(parseQuery(joined).ok).toBe(true)
   })
 
+  it('preserves expressions the pill scanner cannot represent and uses the parsed term kind', () => {
+    for (const query of ['NOT NOT group:Studio', 'NOT NOT state:online mixer', '--state:online']) {
+      expect(parseQuery(query).ok).toBe(true)
+      expect(splitQueryPills(query)).toEqual({ pills: [], text: query, simple: false })
+    }
+    expect(splitQueryPills(':serial state:online')).toEqual({
+      pills: ['state:online'],
+      text: ':serial',
+      simple: true,
+    })
+  })
+
+  it('suggests state aliases and contextually valid operators at the caret', () => {
+    expect(suggestQuery('online', [], [])).toEqual(['state:online'])
+    expect(suggestQuery('OFF', [], [])).toEqual(['state:offline'])
+    expect(suggestQuery('state:o', [], [])).toEqual(['state:online', 'state:offline'])
+    expect(suggestQuery('a', [], [])).not.toContain('AND')
+    expect(suggestQuery('mixer a', [], [])).toEqual(['AND'])
+    expect(suggestQuery('mixer OR', [], [])).toEqual(['OR'])
+    expect(suggestQuery('no', [], [], 2, ['state:online'])).toEqual(['NOT'])
+    expect(suggestQuery('a', [], [], 1, ['state:online'])).toEqual(['AND'])
+    expect(suggestQuery('(mixer or device)', [], [], '(mixer or'.length)).toEqual(['OR'])
+    expect(suggestQuery('mixer OR -onl', [], [])).toEqual(['state:online'])
+    expect(suggestQuery('group:"Studio onl', [], [])).toEqual([])
+    expect(applySuggestion('mixer OR --onl', 'state:online')).toBe('mixer OR --state:online')
+  })
+
   it('names pills like the sidebar rows', () => {
     const tags = [
       { namespace: 'group', value: 'Control Room', displayLabel: null },
