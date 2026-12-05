@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.6.1 — 2026-12-05
 
 - Keep Space as normal text input even when query suggestions are visible.
   An explicit filter still becomes a pill when followed by a space.
