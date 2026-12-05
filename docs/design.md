@@ -68,7 +68,7 @@ The count is how many entries match that view’s saved query under the caller�
 
 Sticky, on the neutral content background.
 
-- The query bar, with chips inside it and `⌘K`. `/` still focuses it. The command palette is this surface, not a second banner button.
+- The query bar, with filter pills inside it and `⌘K`. `/` still focuses it. Filters (tags, `state:`, `is:`, `has:`) of a simple AND query are pills before the input, named like their sidebar rows, each with an ×; words stay text. Queries with OR or parentheses are plain text. The command palette is this surface, not a second banner button.
 - A segmented icon control, in this order: cards, tiles, list. The pressed icon is the mode that is actually rendered.
 - The tile-size control is an icon beside that segment, shown only while tiles are active. It is not a “Regular tiles” label.
 - A group menu: the namespaces, “No grouping”, then “Expand all” and “Collapse all”. The tab’s stored group is the default. A signed-in user’s choice is remembered per tab. Anonymous visitors keep it for the browser session.

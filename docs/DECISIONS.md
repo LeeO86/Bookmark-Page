@@ -407,6 +407,27 @@ passes the exact SHA to every checkout and verifies app/collection versions.
 The application source/tag and collection archive remain unchanged. This
 infrastructure-only commit does not change product behaviour or its version.
 
+## 2026-12-04 — Filter pills inside the query bar
+
+**Context:** The query bar repeated every term of the query as a chip on a second
+line, so a sidebar filter appeared twice and the bar doubled in height. Users
+asked for the filters as pills in the bar itself, with a small × to remove them.
+
+**Decision:** In a simple query (terms joined by AND) the filter terms (tags,
+`state:`, `is:`, `has:`, also negated) are pills inside the bar, before the input;
+words and phrases stay in the input. A typed filter becomes a pill when it is
+finished (space at the end, Enter, a suggestion, or leaving the bar), not while it
+is being typed. Backspace in the empty input turns the last pill back into text.
+Pills use the sidebar's names, with the query term as tooltip. A query with OR or
+parentheses is shown as plain text without pills, because a row of pills cannot
+show its grouping; its terms are removed by editing the text.
+
+The query is still one string: the URL, saved tabs, the API and Ansible are
+unchanged. Inside a simple query the order of terms has no meaning, so the bar
+writes pills first and free text after them.
+
+**Reason:** One line and no duplicates, while power users keep the full language.
+
 ## 2026-11-29 — Portal feedback: stable sidebar, reordering, editing managed entries
 
 **Decision:** Sidebar values keep a fixed alphabetical order (natural number order)
@@ -448,3 +469,18 @@ is shown next to the Sign in button to visitors who are not signed in, for examp
 to say which fields need a sign-in. It is an ordinary database setting, so backups
 carry it without a migration.
 On narrow screens the hint and Sign in button share a row below the branding.
+
+## 2026-12-05 — Query completion and preserving typed expressions
+
+The query editor checks that each scanned pill matches a whole term in the
+parsed expression. It keeps the original text when it cannot split the query
+safely, including chained negations. Removing the last pill also removes an
+explicit connector that linked it to the draft. The URL and the server still
+use the same query language.
+
+Completion uses the token at the caret. Plain status words suggest the
+corresponding `state:` filter. `AND` and `OR` require a complete left expression
+in the current group, and `NOT` can introduce a term. Up and Down move the
+highlight, and Tab, Space and Enter accept the highlighted suggestion while
+the list is open. Escape dismisses it so a user can search for the literal
+word. Horizontal arrow keys edit the query while its input has focus.

@@ -3,12 +3,16 @@ import {
   appendQueryTerm,
   applySuggestion,
   combineQueries,
+  joinQueryPills,
   queryChips,
+  queryPillLabel,
   removeQueryChip,
   queryHasTerm,
   toggleQueryTerm,
+  splitQueryPills,
   suggestQuery,
 } from '../../shared/query-chips'
+import { parseQuery } from '../../shared/query'
 
 describe('query chips', () => {
   it('splits terms, joins, and negation', () => {
@@ -76,5 +80,84 @@ describe('query chips', () => {
     expect(toggleQueryTerm('room:a OR room:b', 'type:audio', 'and')).toBe(
       '(room:a OR room:b) type:audio',
     )
+  })
+
+  it('splits simple queries into filter pills and free text', () => {
+    expect(splitQueryPills('state:online cisco group:"Control Room"')).toEqual({
+      pills: ['state:online', 'group:"Control Room"'],
+      text: 'cisco',
+      simple: true,
+    })
+    expect(
+      splitQueryPills('-group:Lab NOT #spare "core switch" -mixer AND has:note is:up'),
+    ).toEqual({
+      pills: ['-group:Lab', 'NOT #spare', 'has:note', 'is:up'],
+      text: '"core switch" -mixer',
+      simple: true,
+    })
+    expect(splitQueryPills('')).toEqual({ pills: [], text: '', simple: true })
+    for (const query of ['state:online OR cisco', '(group:a OR group:b) cisco', 'group:"Control']) {
+      expect(splitQueryPills(query)).toEqual({ pills: [], text: query, simple: false })
+    }
+  })
+
+  it('joins pills and the typed text without changing the query', () => {
+    expect(joinQueryPills([], 'cisco ')).toBe('cisco ')
+    expect(joinQueryPills(['state:online'], '')).toBe('state:online')
+    expect(joinQueryPills(['state:online'], '   ')).toBe('state:online')
+    expect(joinQueryPills(['state:online', '-#spare'], ' cisco ')).toBe(
+      'state:online -#spare cisco ',
+    )
+    const query = 'cisco group:"Control Room" -"core switch" state:offline'
+    const split = splitQueryPills(query)
+    const joined = joinQueryPills(split.pills, split.text)
+    expect(joined).toBe('group:"Control Room" state:offline cisco -"core switch"')
+    expect(splitQueryPills(joined)).toEqual(split)
+    expect(parseQuery(joined).ok).toBe(true)
+  })
+
+  it('preserves expressions the pill scanner cannot represent and uses the parsed term kind', () => {
+    for (const query of ['NOT NOT group:Studio', 'NOT NOT state:online mixer', '--state:online']) {
+      expect(parseQuery(query).ok).toBe(true)
+      expect(splitQueryPills(query)).toEqual({ pills: [], text: query, simple: false })
+    }
+    expect(splitQueryPills(':serial state:online')).toEqual({
+      pills: ['state:online'],
+      text: ':serial',
+      simple: true,
+    })
+  })
+
+  it('suggests state aliases and contextually valid operators at the caret', () => {
+    expect(suggestQuery('online', [], [])).toEqual(['state:online'])
+    expect(suggestQuery('OFF', [], [])).toEqual(['state:offline'])
+    expect(suggestQuery('state:o', [], [])).toEqual(['state:online', 'state:offline'])
+    expect(suggestQuery('a', [], [])).not.toContain('AND')
+    expect(suggestQuery('mixer a', [], [])).toEqual(['AND'])
+    expect(suggestQuery('mixer OR', [], [])).toEqual(['OR'])
+    expect(suggestQuery('no', [], [], 2, ['state:online'])).toEqual(['NOT'])
+    expect(suggestQuery('a', [], [], 1, ['state:online'])).toEqual(['AND'])
+    expect(suggestQuery('(mixer or device)', [], [], '(mixer or'.length)).toEqual(['OR'])
+    expect(suggestQuery('mixer OR -onl', [], [])).toEqual(['state:online'])
+    expect(suggestQuery('group:"Studio onl', [], [])).toEqual([])
+    expect(applySuggestion('mixer OR --onl', 'state:online')).toBe('mixer OR --state:online')
+  })
+
+  it('names pills like the sidebar rows', () => {
+    const tags = [
+      { namespace: 'group', value: 'Control Room', displayLabel: null },
+      { namespace: 'room', value: 'ctl-a', displayLabel: 'Control A' },
+      { namespace: null, value: 'labor', displayLabel: 'Labor' },
+    ]
+    expect(queryPillLabel('state:online', tags)).toBe('Online')
+    expect(queryPillLabel('-state:offline', tags)).toBe('not Offline')
+    expect(queryPillLabel('NOT state:unknown', tags)).toBe('not Unknown')
+    expect(queryPillLabel('group:"Control Room"', tags)).toBe('Control Room')
+    expect(queryPillLabel('room:ctl-a', tags)).toBe('Control A')
+    expect(queryPillLabel('#labor', tags)).toBe('#Labor')
+    expect(queryPillLabel('-#labor', tags)).toBe('not #Labor')
+    for (const term of ['group:Nope', 'group:Con*', 'is:up', 'has:note', 'room:CTL-A']) {
+      expect(queryPillLabel(term, tags)).toBe(term)
+    }
   })
 })

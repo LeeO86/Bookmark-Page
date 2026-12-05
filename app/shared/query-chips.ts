@@ -35,6 +35,80 @@ export function removeQueryChip(input: string, index: number): string {
   return chipsToQuery(parsed.chips.filter((_, chipIndex) => chipIndex !== index))
 }
 
+export interface QueryPillSplit {
+  /** Filter terms (tags, `state:`, `is:`, `has:`, also negated), shown as pills. */
+  pills: string[]
+  /** The free text: words and phrases, or the whole query when it isn't simple. */
+  text: string
+  /** False for OR, parentheses and invalid queries, which stay one piece of text. */
+  simple: boolean
+}
+
+/**
+ * Split a query for the query bar. In a simple query (terms joined by AND only) the
+ * filter terms become pills and the words and phrases stay text; their order doesn't
+ * matter there. Other queries keep their exact text and get no pills.
+ */
+export function splitQueryPills(input: string): QueryPillSplit {
+  const terms = simpleFacetTerms(input)
+  if (terms === null) {
+    return { pills: [], text: input, simple: false }
+  }
+  const chips = scanChips(input)
+  if (chips.length !== terms.length) {
+    return { pills: [], text: input, simple: false }
+  }
+  const pills: string[] = []
+  const words: string[] = []
+  for (const [index, chip] of chips.entries()) {
+    const parsed = parseQuery(chip.text)
+    let term = terms[index]!
+    // Keep the original query when the scanner cannot isolate the parser's terms.
+    if (!parsed.ok || !parsed.ast || !sameTerm(parsed.ast, term)) {
+      return { pills: [], text: input, simple: false }
+    }
+    if (term.type === 'not') term = term.child
+    if (term.type === 'not') return { pills: [], text: input, simple: false }
+    if (term.type === 'text') words.push(chip.text)
+    else pills.push(chip.text)
+  }
+  return { pills, text: words.join(' '), simple: true }
+}
+
+/** The query of the pills and the text being typed; the text is kept as typed. */
+export function joinQueryPills(pills: readonly string[], text: string): string {
+  const head = pills.join(' ')
+  if (!head) return text
+  return text.trim() ? `${head} ${text.trimStart()}` : head
+}
+
+const stateNames = { online: 'Online', offline: 'Offline', unknown: 'Unknown' } as const
+
+/**
+ * The name a query-bar pill shows for a filter term: the same name as the sidebar row
+ * (`state:online` is "Online", `group:"Control Room"` the tag's display name, a plain
+ * tag "#name"). Terms without a sidebar row keep their text. Negated terms read "not …".
+ */
+export function queryPillLabel(
+  term: string,
+  tags: readonly { namespace: string | null; value: string; displayLabel: string | null }[],
+): string {
+  const negation = /^(?:NOT\s+|-\s*)/i.exec(term)
+  const bare = negation ? term.slice(negation[0].length) : term
+  const parsed = parseQuery(bare)
+  let label = bare
+  if (parsed.ok && parsed.ast?.type === 'state') {
+    label = stateNames[parsed.ast.value]
+  } else if (parsed.ok && parsed.ast?.type === 'tag' && !parsed.ast.wildcard) {
+    const { namespace, value } = parsed.ast
+    const tag = tags.find((item) => item.namespace === namespace && item.value === value)
+    if (tag) {
+      label = (namespace === null ? '#' : '') + (tag.displayLabel || tag.value)
+    }
+  }
+  return negation ? `not ${label}` : label
+}
+
 export function chipsToQuery(chips: readonly QueryChip[]): string {
   return chips
     .map((chip, index) => (index > 0 && chip.join === 'or' ? `OR ${chip.text}` : chip.text))
@@ -234,16 +308,10 @@ export function activeQueryToken(
   return { text: input.slice(start, end), start, end }
 }
 
-export function suggestionToken(input: string, cursor = input.length): string {
-  const text = activeQueryToken(input, cursor).text
-  return text.startsWith('-') ? text.slice(1) : text
-}
-
 export function applySuggestion(input: string, suggestion: string, cursor = input.length): string {
   const token = activeQueryToken(input, cursor)
-  const replacement = token.text.startsWith('-')
-    ? `-${formatTerm(suggestion)}`
-    : formatTerm(suggestion)
+  const negation = /^-+/.exec(token.text)?.[0] ?? ''
+  const replacement = negation + formatTerm(suggestion)
   const before = input.slice(0, token.start)
   const after = input.slice(token.end)
   const prefix = before.length > 0 && !/\s$/.test(before) ? `${before} ` : before
@@ -251,24 +319,34 @@ export function applySuggestion(input: string, suggestion: string, cursor = inpu
 }
 
 export function suggestQuery(
-  token: string,
+  input: string,
   tags: readonly string[],
   fieldKeys: readonly string[],
+  cursor = input.length,
+  pills: readonly string[] = [],
 ): string[] {
-  const needle = token.trim().toLowerCase()
-  if (!needle || needle === 'and' || needle === 'or' || needle === 'not') {
-    return []
-  }
+  const token = activeQueryToken(input, cursor)
+  const needle = input.slice(token.start, cursor).replace(/^-+/, '').toLowerCase()
+  if (!needle) return []
+  const prefix = completionPrefix(joinQueryPills(pills, input.slice(0, token.start)))
+  if (prefix === null) return []
+
+  const left = parseQuery(prefix)
+  const keywords = token.text.startsWith('-')
+    ? []
+    : left.ok && left.ast
+      ? ['AND', 'OR', 'NOT']
+      : ['NOT']
+  const states = ['state:online', 'state:offline', 'state:unknown']
   const options = [
+    ...keywords,
+    ...states,
     ...tags,
     'is:up',
     'is:down',
     'is:unknown',
     'is:managed',
     'is:unmanaged',
-    'state:online',
-    'state:offline',
-    'state:unknown',
     'has:link',
     'has:check',
     ...fieldKeys.map((key) => `has:${key}`),
@@ -277,9 +355,9 @@ export function suggestQuery(
   const matches: string[] = []
   for (const option of options) {
     const lower = option.toLowerCase()
-    if (seen.has(lower) || !lower.startsWith(needle) || lower === needle) {
-      continue
-    }
+    const prefixMatch = lower.startsWith(needle) && (lower !== needle || keywords.includes(option))
+    const stateAlias = states.includes(option) && lower.slice('state:'.length).startsWith(needle)
+    if (seen.has(lower) || (!prefixMatch && !stateAlias)) continue
     seen.add(lower)
     matches.push(option)
     if (matches.length === 8) {
@@ -287,6 +365,20 @@ export function suggestQuery(
     }
   }
   return matches
+}
+
+/** The expression to the left of the current token, within the current group. */
+function completionPrefix(input: string): string | null {
+  const groups: number[] = []
+  let quoted = false
+  for (let index = 0; index < input.length; index++) {
+    const char = input[index]
+    if (quoted && char === '\\') index++
+    else if (char === '"') quoted = !quoted
+    else if (!quoted && char === '(') groups.push(index + 1)
+    else if (!quoted && char === ')') groups.pop()
+  }
+  return quoted ? null : input.slice(groups.at(-1) ?? 0)
 }
 
 function scanChips(input: string): QueryChip[] {

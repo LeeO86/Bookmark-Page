@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.6.0 — 2026-12-05
+
+- Show filter terms as pills inside the query bar instead of repeating the whole
+  query as chips below it, so the bar keeps one line. Pills are named like their
+  sidebar rows ("Online", a tag's display name, "#tag", "not …") and removed with
+  their ×. Words stay editable text; a typed filter becomes a pill once it is
+  finished, and Backspace in the empty input reopens the last pill as text.
+  Queries with OR or parentheses stay plain text.
+- Complete status words such as `online` to `state:online` and offer Boolean
+  operators in the query bar. Use Up and Down to choose a suggestion and Tab,
+  Space or Enter to accept it. Preserve the entered query when it cannot safely
+  be split into pills.
+- App and Ansible collection ship together as 2.6.0.
+
 ## 2.5.0 — 2026-11-29
 
 - Keep sidebar values in a fixed alphabetical order; selected values stay in place.

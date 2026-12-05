@@ -173,7 +173,7 @@ for (const initialFailure of [false, true]) {
       expect(refreshedTags.tags.some((item: { label: string }) => item.label === freshTag)).toBe(
         true,
       )
-      await expect(page.getByTestId('query-input')).toHaveValue('group:' + tag)
+      await expect(page.getByTestId('query-bar')).toHaveAttribute('data-query', 'group:' + tag)
       await expect(page).toHaveURL(`${base}/?q=group:${tag}&view=cards`)
       await expect(page.getByTestId('entry-name')).toHaveValue('Unsaved reconnect draft')
 
@@ -672,25 +672,26 @@ test('manages personal views, filters spaced tags and reveals secret links', asy
   ).toHaveCount(0)
   await page.getByRole('button', { name: 'Control Room 1', exact: true }).click()
   await expect(page.locator(`[data-entry-id="${created.entry.id}"]`)).toBeVisible()
-  await expect(page.getByTestId('query-input')).toHaveValue('group:"Control Room"')
+  await expect(page.getByTestId('query-bar')).toHaveAttribute('data-query', 'group:"Control Room"')
   const facet = page.getByRole('button', { name: /^Control Room \d+$/ })
   await facet.click()
-  await expect(page.getByTestId('query-input')).toHaveValue('')
+  await expect(page.getByTestId('query-bar')).toHaveAttribute('data-query', '')
   await facet.click({ modifiers: ['Shift'] })
-  await expect(page.getByTestId('query-input')).toHaveValue('group:"Control Room"')
+  await expect(page.getByTestId('query-bar')).toHaveAttribute('data-query', 'group:"Control Room"')
   await facet.click({ modifiers: ['Shift'] })
-  await expect(page.getByTestId('query-input')).toHaveValue('')
+  await expect(page.getByTestId('query-bar')).toHaveAttribute('data-query', '')
   await facet.click({ modifiers: ['Alt'] })
-  await expect(page.getByTestId('query-input')).toHaveValue('-group:"Control Room"')
+  await expect(page.getByTestId('query-bar')).toHaveAttribute('data-query', '-group:"Control Room"')
+  await expect(page.getByTestId('query-pill')).toHaveText(/^not Control Room\s*×\s*$/)
   // This namespace's counts exclude its own NOT term, so the selected value retains its potential count.
   await expect(page.getByRole('button', { name: 'Control Room 1', exact: true })).toBeVisible()
   await facet.click({ modifiers: ['Alt'] })
-  await expect(page.getByTestId('query-input')).toHaveValue('')
+  await expect(page.getByTestId('query-bar')).toHaveAttribute('data-query', '')
   await page
     .getByTestId('query-input')
     .fill('group:"Control Room" group:"Control Room" group:"Control Room"')
   await facet.click()
-  await expect(page.getByTestId('query-input')).toHaveValue('')
+  await expect(page.getByTestId('query-bar')).toHaveAttribute('data-query', '')
   await facet.click()
   await page.getByRole('button', { name: 'Reveal Secure primary', exact: true }).click()
   await expect(page.getByRole('link', { name: 'Secure primary', exact: true })).toHaveAttribute(
@@ -918,12 +919,18 @@ test('switches groups in one click while keeping other facets visible in a fixed
     const a = page.getByRole('button', { name: 'Facet A 1', exact: true }),
       b = page.getByRole('button', { name: 'Facet B 1', exact: true })
     await a.click()
-    await expect(page.getByTestId('query-input')).toHaveValue('type:facet-audio group:"Facet A"')
+    await expect(page.getByTestId('query-bar')).toHaveAttribute(
+      'data-query',
+      'type:facet-audio group:"Facet A"',
+    )
     await expect(page.locator(`[data-entry-id="${ids[0]}"]`)).toBeVisible()
     await expect(b).toBeVisible()
     await expect(a).toHaveAttribute('aria-pressed', 'true')
     await b.click()
-    await expect(page.getByTestId('query-input')).toHaveValue('type:facet-audio group:"Facet B"')
+    await expect(page.getByTestId('query-bar')).toHaveAttribute(
+      'data-query',
+      'type:facet-audio group:"Facet B"',
+    )
     await expect(page.locator(`[data-entry-id="${ids[1]}"]`)).toBeVisible()
     await expect(page.locator(`[data-entry-id="${ids[0]}"]`)).toHaveCount(0)
     await expect(b).toHaveAttribute('aria-pressed', 'true')
@@ -938,11 +945,187 @@ test('switches groups in one click while keeping other facets visible in a fixed
     expect(position('Facet A')).toBeLessThan(position('Facet B'))
     await expect(b).toHaveAttribute('title', /Shift for OR, Alt for NOT/)
     await b.click()
-    await expect(page.getByTestId('query-input')).toHaveValue('type:facet-audio')
+    await expect(page.getByTestId('query-bar')).toHaveAttribute('data-query', 'type:facet-audio')
   } finally {
     for (const id of ids)
       await page.request.delete(base + '/api/v1/entries/' + id, { headers: { origin: base } })
   }
+})
+
+test('shows filters as pills inside the query bar and keeps free text editable', async ({
+  page,
+  goto,
+}) => {
+  await goto('/', { waitUntil: 'networkidle' })
+  await signIn(page)
+  const base = new URL(page.url()).origin
+  const response = await page.request.post(base + '/api/v1/entries', {
+    headers: { origin: base },
+    data: { name: 'Pill device', tags: ['group:Pill Room', 'pilltag'] },
+  })
+  expect(response.ok()).toBe(true)
+  const id = (await response.json()).entry.id
+  try {
+    await page.goto(base + '/?view=cards', { waitUntil: 'networkidle' })
+    const bar = page.getByTestId('query-bar')
+    const query = page.getByTestId('query-input')
+    const pills = page.getByTestId('query-pill')
+    const height = (await bar.boundingBox())!.height
+
+    // A sidebar filter shows once, as a pill named like its sidebar row.
+    await page.getByRole('button', { name: 'Pill Room 1', exact: true }).click()
+    await expect(pills).toHaveCount(1)
+    await expect(pills.first()).toHaveText(/^Pill Room\s*×\s*$/)
+    await expect(pills.first()).toHaveAttribute('title', 'group:"Pill Room"')
+    await expect(query).toHaveValue('')
+    await expect(bar).toHaveAttribute('data-query', 'group:"Pill Room"')
+    expect((await bar.boundingBox())!.height).toBeCloseTo(height, 0)
+
+    // Words stay text; a typed filter becomes a pill once it is finished.
+    await query.pressSequentially('device state:online ')
+    // Focus is drawn around the whole bar, pills included, not around the input.
+    await expect(bar).toHaveCSS('outline-style', 'solid')
+    await expect(query).toHaveCSS('outline-style', 'none')
+    await expect(pills).toHaveCount(2)
+    await expect(pills.nth(1)).toHaveText(/^Online\s*×\s*$/)
+    await expect(query).toHaveValue('device ')
+    await expect(bar).toHaveAttribute('data-query', 'group:"Pill Room" state:online device ')
+
+    // Backspace in the empty input reopens the last pill as text.
+    await query.fill('')
+    await query.press('Backspace')
+    await expect(pills).toHaveCount(1)
+    await expect(query).toHaveValue('state:online')
+    await query.press('Space')
+    await expect(pills).toHaveCount(2)
+    await expect(query).toHaveValue('')
+    await page.getByRole('button', { name: 'Remove Online', exact: true }).click()
+    await expect(pills).toHaveCount(1)
+    await expect(bar).toHaveAttribute('data-query', 'group:"Pill Room"')
+
+    await page.getByRole('button', { name: 'pilltag 1', exact: true }).click()
+    await expect(pills.nth(1)).toHaveText(/^#pilltag\s*×\s*$/)
+
+    // OR can't be shown as pills, so the whole query becomes text.
+    await query.fill('OR zzdevice')
+    await query.blur()
+    await expect(pills).toHaveCount(0)
+    await expect(query).toHaveValue('group:"Pill Room" #pilltag OR zzdevice')
+    await expect(bar).toHaveAttribute('data-query', 'group:"Pill Room" #pilltag OR zzdevice')
+    await query.press('Escape')
+    await expect(bar).toHaveAttribute('data-query', '')
+    await expect(query).toHaveValue('')
+  } finally {
+    await page.request.delete(base + '/api/v1/entries/' + id, { headers: { origin: base } })
+  }
+})
+
+test('preserves grouped query syntax during pill editing and allows moving the caret', async ({
+  page,
+  goto,
+}) => {
+  await goto('/?q=NOT+NOT+group%3AStudio', { waitUntil: 'networkidle' })
+  const base = new URL(page.url()).origin
+  const bar = page.getByTestId('query-bar')
+  const query = page.getByTestId('query-input')
+  const pills = page.getByTestId('query-pill')
+  await query.focus()
+  await query.blur()
+  await expect(bar).toHaveAttribute('data-query', 'NOT NOT group:Studio')
+  await expect(query).toHaveValue('NOT NOT group:Studio')
+
+  await page.goto(base + '/?q=group%3AStudio', { waitUntil: 'networkidle' })
+  await query.press('Backspace')
+  await expect(pills).toHaveCount(0)
+  await expect(query).toHaveValue('group:Studio')
+  const position = () => query.evaluate((element: HTMLInputElement) => element.selectionStart)
+  await expect.poll(position).toBe('group:Studio'.length)
+  await query.press('ArrowLeft')
+  await expect.poll(position).toBe('group:Studi'.length)
+  await query.press('ArrowRight')
+  await expect.poll(position).toBe('group:Studio'.length)
+  await query.press('Space')
+  await expect(pills).toHaveCount(1)
+
+  await query.fill('OR mixer')
+  await expect(bar).toHaveAttribute('data-query', 'group:Studio OR mixer')
+  await pills.getByRole('button').click()
+  await expect(bar).toHaveAttribute('data-query', 'mixer')
+  await expect(query).toHaveValue('mixer')
+})
+
+test('completes state aliases and boolean operators with arrows, Tab, Space and Enter', async ({
+  page,
+  goto,
+}) => {
+  await goto('/', { waitUntil: 'networkidle' })
+  const bar = page.getByTestId('query-bar')
+  const query = page.getByTestId('query-input')
+  const pills = page.getByTestId('query-pill')
+  const selected = page.getByRole('option', { selected: true })
+
+  await query.fill('online')
+  await expect(selected).toHaveText('state:online')
+  await query.press('Space')
+  await expect(pills).toHaveAttribute('data-term', 'state:online')
+  await expect(query).toBeFocused()
+  await expect(query).toHaveAttribute('aria-expanded', 'false')
+  await query.press('Escape')
+
+  await query.fill('state:o')
+  await expect(selected).toHaveText('state:online')
+  await query.press('ArrowDown')
+  await expect(selected).toHaveText('state:offline')
+  await query.press('ArrowUp')
+  await expect(selected).toHaveText('state:online')
+  await query.press('ArrowDown')
+  await query.press('Tab')
+  await expect(pills).toHaveAttribute('data-term', 'state:offline')
+  await expect(query).toBeFocused()
+
+  await query.fill('o')
+  await expect(selected).toHaveText('OR')
+  await query.press('Enter')
+  await expect(query).toHaveValue('OR ')
+  await query.pressSequentially('online')
+  await query.press('Enter')
+  await expect(pills).toHaveCount(0)
+  await expect(bar).toHaveAttribute('data-query', /^state:offline OR state:online\s*$/)
+  await query.press('Escape')
+
+  await query.fill('mixer a')
+  await expect(selected).toHaveText('AND')
+  await query.press('Tab')
+  await expect(query).toHaveValue('mixer AND ')
+  await query.pressSequentially('no')
+  await expect(selected).toHaveText('NOT')
+  await query.press('Space')
+  await query.pressSequentially('offline')
+  await expect(selected).toHaveText('state:offline')
+  await query.press('Space')
+  await expect(pills).toHaveAttribute('data-term', 'NOT state:offline')
+  await expect(query).toHaveValue('mixer ')
+
+  await query.fill('online')
+  await expect(selected).toHaveText('state:online')
+  await query.press('Escape')
+  await query.press('Space')
+  await expect(query).toHaveValue('online ')
+  await query.press('Tab')
+  await expect(query).not.toBeFocused()
+
+  await query.focus()
+  await query.press('Escape')
+  await query.fill('onl AND mixer')
+  await query.press('Home')
+  await query.press('ArrowRight')
+  await query.press('ArrowRight')
+  await query.press('ArrowRight')
+  await page.getByRole('option', { name: 'state:online', exact: true }).click()
+  await expect(query).toHaveValue('state:online AND mixer')
+  await expect
+    .poll(() => query.evaluate((element: HTMLInputElement) => element.selectionStart))
+    .toBe('state:online'.length)
 })
 
 test('focuses the query on load, keeps Shift+E and shows the sign-in hint only to visitors', async ({

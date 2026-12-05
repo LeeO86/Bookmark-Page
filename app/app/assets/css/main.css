@@ -33,6 +33,16 @@ body {
   outline-offset: 2px;
 }
 
+/* The query bar shows focus around the whole bar, pills included, not the input. */
+.query-bar:has(input:focus-visible) {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+
+.query-bar input:focus-visible {
+  outline: none;
+}
+
 .card-title {
   font-size: 0.95rem;
   font-weight: 500;
