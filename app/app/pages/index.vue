@@ -300,9 +300,7 @@ function onKeydown(event: KeyboardEvent) {
     return
   }
   if (event.key === 'Enter' && !event.shiftKey && (!typing || queryFocused)) {
-    if (queryFocused && portal.suggestionsOpen.value) {
-      return
-    }
+    // The query bar stops propagation when Enter accepts a highlighted suggestion.
     const entry = portal.visibleEntries.value.find((item) => item.id === portal.selectedId.value)
     const link = entry ? primaryLink(entry) : null
     if (link?.url) {
