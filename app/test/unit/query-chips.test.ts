@@ -49,7 +49,11 @@ describe('query chips', () => {
   })
 
   it('suggests tags and operators from the active token', () => {
-    expect(suggestQuery('type:au', ['type:audio', 'type:video'], ['note'])).toEqual(['type:audio'])
+    const tags = [
+      { label: 'type:audio', namespace: 'type', value: 'audio', displayLabel: null },
+      { label: 'type:video', namespace: 'type', value: 'video', displayLabel: null },
+    ]
+    expect(suggestQuery('type:au', tags, ['note'])).toEqual(['type:audio'])
     expect(suggestQuery('has:n', [], ['note'])).toEqual(['has:note'])
     expect(applySuggestion('type:au room:1', 'type:audio', 'type:au'.length)).toBe(
       'type:audio room:1',
@@ -141,6 +145,24 @@ describe('query chips', () => {
     expect(suggestQuery('mixer OR -onl', [], [])).toEqual(['state:online'])
     expect(suggestQuery('group:"Studio onl', [], [])).toEqual([])
     expect(applySuggestion('mixer OR --onl', 'state:online')).toBe('mixer OR --state:online')
+  })
+
+  it('matches namespaced tag values and display labels without changing the inserted tag', () => {
+    const tags = [
+      { label: 'group:Audio', namespace: 'group', value: 'Audio', displayLabel: null },
+      {
+        label: 'room:Sound Hub',
+        namespace: 'room',
+        value: 'Sound Hub',
+        displayLabel: 'Fader Desk',
+      },
+    ]
+    expect(suggestQuery('aUD', tags, [])).toEqual(['group:Audio'])
+    expect(suggestQuery('Audio', tags, [])).toEqual(['group:Audio'])
+    expect(suggestQuery('FAde', tags, [])).toEqual(['room:Sound Hub'])
+    expect(suggestQuery('room:Sou', tags, [])).toEqual(['room:Sound Hub'])
+    expect(suggestQuery('group:Audio', tags, [])).toEqual([])
+    expect(applySuggestion('mixer -fADE', 'room:Sound Hub')).toBe('mixer -room:"Sound Hub"')
   })
 
   it('names pills like the sidebar rows', () => {

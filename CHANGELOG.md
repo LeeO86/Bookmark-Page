@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.6.1 — 2026-12-05
+
+- Keep Space as normal text input even when query suggestions are visible.
+  An explicit filter still becomes a pill when followed by a space.
+- Suggest namespaced tags by their value or display label as well as their
+  full token. Up and Down highlight a suggestion. Tab accepts it or the
+  first result, and Enter accepts only after a keyboard selection.
+
 ## 2.6.0 — 2026-12-05
 
 - Show filter terms as pills inside the query bar instead of repeating the whole

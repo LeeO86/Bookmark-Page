@@ -1054,7 +1054,41 @@ test('preserves grouped query syntax during pill editing and allows moving the c
   await expect(query).toHaveValue('mixer')
 })
 
-test('completes state aliases and boolean operators with arrows, Tab, Space and Enter', async ({
+test('Space always types text and still finishes an explicit filter', async ({ page, goto }) => {
+  await goto('/', { waitUntil: 'networkidle' })
+  const bar = page.getByTestId('query-bar')
+  const query = page.getByTestId('query-input')
+  const pills = page.getByTestId('query-pill')
+  const online = page.getByRole('option', { name: 'state:online', exact: true })
+
+  await query.pressSequentially('on')
+  await expect(online).toBeVisible()
+  await query.pressSequentially(' air')
+  await expect(bar).toHaveAttribute('data-query', 'on air')
+  await expect(pills).toHaveCount(0)
+
+  await query.fill('online')
+  await expect(online).toBeVisible()
+  await query.press('Space')
+  await expect(query).toHaveValue('online ')
+  await expect(bar).toHaveAttribute('data-query', 'online ')
+  await expect(pills).toHaveCount(0)
+
+  await query.fill('onl')
+  await query.press('ArrowDown')
+  await expect(online).toHaveAttribute('aria-selected', 'true')
+  await query.press('Space')
+  await expect(query).toHaveValue('onl ')
+  await expect(bar).toHaveAttribute('data-query', 'onl ')
+  await expect(pills).toHaveCount(0)
+
+  await query.fill('state:online')
+  await query.press('Space')
+  await expect(pills).toHaveAttribute('data-term', 'state:online')
+  await expect(query).toHaveValue('')
+})
+
+test('completes state aliases and boolean operators with arrows, Tab and Enter', async ({
   page,
   goto,
 }) => {
@@ -1064,53 +1098,61 @@ test('completes state aliases and boolean operators with arrows, Tab, Space and 
   const pills = page.getByTestId('query-pill')
   const selected = page.getByRole('option', { selected: true })
 
-  await query.fill('online')
-  await expect(selected).toHaveText('state:online')
-  await query.press('Space')
+  await query.fill('onl')
+  await expect(page.getByRole('option', { name: 'state:online', exact: true })).toBeVisible()
+  await expect(selected).toHaveCount(0)
+  await expect(query).not.toHaveAttribute('aria-activedescendant')
+  await query.press('Tab')
   await expect(pills).toHaveAttribute('data-term', 'state:online')
   await expect(query).toBeFocused()
   await expect(query).toHaveAttribute('aria-expanded', 'false')
   await query.press('Escape')
 
   await query.fill('state:o')
+  await expect(selected).toHaveCount(0)
+  await query.press('ArrowDown')
   await expect(selected).toHaveText('state:online')
   await query.press('ArrowDown')
   await expect(selected).toHaveText('state:offline')
   await query.press('ArrowUp')
   await expect(selected).toHaveText('state:online')
   await query.press('ArrowDown')
-  await query.press('Tab')
+  await query.press('Enter')
   await expect(pills).toHaveAttribute('data-term', 'state:offline')
   await expect(query).toBeFocused()
 
   await query.fill('o')
+  await query.press('ArrowDown')
   await expect(selected).toHaveText('OR')
   await query.press('Enter')
   await expect(query).toHaveValue('OR ')
   await query.pressSequentially('online')
-  await query.press('Enter')
+  await query.press('Tab')
   await expect(pills).toHaveCount(0)
   await expect(bar).toHaveAttribute('data-query', /^state:offline OR state:online\s*$/)
   await query.press('Escape')
 
   await query.fill('mixer a')
-  await expect(selected).toHaveText('AND')
+  await expect(page.getByRole('option', { name: 'AND', exact: true })).toBeVisible()
+  await expect(selected).toHaveCount(0)
   await query.press('Tab')
   await expect(query).toHaveValue('mixer AND ')
   await query.pressSequentially('no')
+  await query.press('ArrowUp')
   await expect(selected).toHaveText('NOT')
-  await query.press('Space')
+  await query.press('Enter')
   await query.pressSequentially('offline')
-  await expect(selected).toHaveText('state:offline')
-  await query.press('Space')
+  await expect(page.getByRole('option', { name: 'state:offline', exact: true })).toBeVisible()
+  await query.press('Tab')
   await expect(pills).toHaveAttribute('data-term', 'NOT state:offline')
   await expect(query).toHaveValue('mixer ')
 
   await query.fill('online')
+  await query.press('ArrowDown')
   await expect(selected).toHaveText('state:online')
   await query.press('Escape')
-  await query.press('Space')
-  await expect(query).toHaveValue('online ')
+  await expect(query).toHaveAttribute('aria-expanded', 'false')
+  await expect(query).toHaveValue('online')
   await query.press('Tab')
   await expect(query).not.toBeFocused()
 
@@ -1126,6 +1168,56 @@ test('completes state aliases and boolean operators with arrows, Tab, Space and 
   await expect
     .poll(() => query.evaluate((element: HTMLInputElement) => element.selectionStart))
     .toBe('state:online'.length)
+})
+
+test('suggests tag names and leaves Enter to the selected entry until a suggestion is picked', async ({
+  page,
+  goto,
+}) => {
+  await goto('/', { waitUntil: 'networkidle' })
+  await signIn(page)
+  const base = new URL(page.url()).origin
+  const primary = base + '/api/health?query-launcher'
+  const created = await page.request.post(base + '/api/v1/entries', {
+    headers: { origin: base },
+    data: {
+      name: 'AudioPatch Fixture',
+      tags: ['group:Audio', { tag: 'room:Sound Hub', label: 'Fader Desk' }],
+      links: [{ label: 'Main', urlTemplate: primary, type: 'web', isPrimary: true }],
+    },
+  })
+  expect(created.ok()).toBe(true)
+  const { entry } = await created.json()
+  try {
+    await page.goto(base + '/?q=AudioPatch', { waitUntil: 'networkidle' })
+    await page.evaluate(() => {
+      window.open = (url) => {
+        document.body.dataset.enterTarget = String(url)
+        return null
+      }
+    })
+    const bar = page.getByTestId('query-bar')
+    const query = page.getByTestId('query-input')
+    const pills = page.getByTestId('query-pill')
+    const audio = page.getByRole('option', { name: 'group:Audio', exact: true })
+
+    await query.fill('AuD')
+    await expect(audio).toBeVisible()
+    await audio.hover()
+    await expect(page.getByRole('option', { selected: true })).toHaveCount(0)
+    await query.press('Enter')
+    await expect(bar).toHaveAttribute('data-query', 'AuD')
+    await expect(pills).toHaveCount(0)
+    await expect(page.locator('body')).toHaveAttribute('data-enter-target', primary)
+
+    await query.fill('fADE')
+    await expect(page.getByRole('option', { name: 'room:Sound Hub', exact: true })).toBeVisible()
+    await query.press('Tab')
+    await expect(pills).toHaveAttribute('data-term', 'room:"Sound Hub"')
+    await expect(bar).toHaveAttribute('data-query', 'room:"Sound Hub"')
+  } finally {
+    await page.request.delete(base + '/api/v1/entries/' + entry.id, { headers: { origin: base } })
+  }
 })
 
 test('focuses the query on load, keeps Shift+E and shows the sign-in hint only to visitors', async ({

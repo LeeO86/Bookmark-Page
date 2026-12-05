@@ -14,7 +14,7 @@ import { contrastingForeground } from '#shared/theme'
 
 const portal = usePortal()
 const input = ref<HTMLInputElement | null>(null)
-const highlight = ref(0)
+const highlight = ref<number | null>(null)
 
 // The query stays one string (URL, saved tabs, API). In a simple query the filter
 // terms are shown as pills inside the bar and the input holds the rest (the draft).
@@ -51,7 +51,7 @@ const shownPills = computed(() =>
 const suggestions = computed(() =>
   suggestQuery(
     draft.value,
-    portal.tags.value.map((tag) => tag.label),
+    portal.tags.value,
     portal.fields.value
       .filter((field) => field.type !== 'secret' && field.searchable)
       .map((field) => field.key),
@@ -65,7 +65,7 @@ const suggestionsVisible = computed(
 const optionId = (index: number) => `portal-query-option-${index}`
 
 watch(suggestions, (items) => {
-  highlight.value = 0
+  highlight.value = null
   if (items.length === 0) portal.suggestionsOpen.value = false
 })
 
@@ -138,7 +138,7 @@ function onInput(event: Event) {
   } else {
     update(pills.value, field.value)
   }
-  highlight.value = 0
+  highlight.value = null
   portal.suggestionsOpen.value = !composing && suggestions.value.length > 0
 }
 
@@ -158,6 +158,7 @@ function choose(suggestion: string) {
     positionCaret(field)
   }
   portal.suggestionsOpen.value = false
+  highlight.value = null
 }
 
 function removePill(index: number) {
@@ -207,26 +208,24 @@ function onKeydown(event: KeyboardEvent) {
     event.stopPropagation()
     const size = suggestions.value.length
     const step = event.key === 'ArrowDown' ? 1 : -1
-    highlight.value = suggestionsVisible.value
-      ? (highlight.value + step + size) % size
-      : step === 1
-        ? 0
-        : size - 1
+    const current = suggestionsVisible.value ? highlight.value : null
+    const next = current === null ? (step === 1 ? 0 : size - 1) : (current + step + size) % size
+    highlight.value = next
     portal.suggestionsOpen.value = true
     void nextTick(() =>
-      document.getElementById(optionId(highlight.value))?.scrollIntoView({ block: 'nearest' }),
+      document.getElementById(optionId(next))?.scrollIntoView({ block: 'nearest' }),
     )
     return
   }
   const field = event.target as HTMLInputElement
   if (
-    (event.key === 'Tab' || event.key === ' ' || event.key === 'Enter') &&
+    (event.key === 'Tab' || (event.key === 'Enter' && highlight.value !== null)) &&
     suggestionsVisible.value &&
     field.selectionStart === field.selectionEnd
   ) {
     event.preventDefault()
     event.stopPropagation()
-    const suggestion = suggestions.value[highlight.value]
+    const suggestion = suggestions.value[highlight.value ?? 0]
     if (suggestion) choose(suggestion)
     return
   }
@@ -240,6 +239,7 @@ function onKeydown(event: KeyboardEvent) {
     event.stopPropagation()
     if (suggestionsVisible.value) {
       portal.suggestionsOpen.value = false
+      highlight.value = null
       return
     }
     void portal.setQuery('')
@@ -251,13 +251,14 @@ function onCaret(event: Event) {
   const position = field.selectionStart ?? field.value.length
   if (event.type !== 'focus' && position === caret.value) return
   caret.value = position
-  highlight.value = 0
+  highlight.value = null
   portal.suggestionsOpen.value = suggestions.value.length > 0
 }
 
 function onBlur() {
   commit(false)
   portal.suggestionsOpen.value = false
+  highlight.value = null
 }
 
 const emit = defineEmits<{ command: [] }>()
@@ -310,7 +311,9 @@ void emit
           aria-autocomplete="list"
           :aria-expanded="suggestionsVisible"
           :aria-controls="suggestionsVisible ? 'portal-query-suggestions' : undefined"
-          :aria-activedescendant="suggestionsVisible ? optionId(highlight) : undefined"
+          :aria-activedescendant="
+            suggestionsVisible && highlight !== null ? optionId(highlight) : undefined
+          "
           @input="onInput"
           @keydown="onKeydown"
           @focus="onCaret"
@@ -345,7 +348,6 @@ void emit
         :aria-selected="index === highlight"
         class="cursor-pointer px-2 py-1"
         :class="index === highlight ? 'bg-muted' : ''"
-        @mouseenter="highlight = index"
         @mousedown.prevent
         @click="choose(suggestion)"
       >

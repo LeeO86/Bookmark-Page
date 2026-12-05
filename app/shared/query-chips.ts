@@ -84,15 +84,18 @@ export function joinQueryPills(pills: readonly string[], text: string): string {
 
 const stateNames = { online: 'Online', offline: 'Offline', unknown: 'Unknown' } as const
 
+interface QueryTagName {
+  namespace: string | null
+  value: string
+  displayLabel: string | null
+}
+
 /**
  * The name a query-bar pill shows for a filter term: the same name as the sidebar row
  * (`state:online` is "Online", `group:"Control Room"` the tag's display name, a plain
  * tag "#name"). Terms without a sidebar row keep their text. Negated terms read "not …".
  */
-export function queryPillLabel(
-  term: string,
-  tags: readonly { namespace: string | null; value: string; displayLabel: string | null }[],
-): string {
+export function queryPillLabel(term: string, tags: readonly QueryTagName[]): string {
   const negation = /^(?:NOT\s+|-\s*)/i.exec(term)
   const bare = negation ? term.slice(negation[0].length) : term
   const parsed = parseQuery(bare)
@@ -320,7 +323,7 @@ export function applySuggestion(input: string, suggestion: string, cursor = inpu
 
 export function suggestQuery(
   input: string,
-  tags: readonly string[],
+  tags: readonly (QueryTagName & { label: string })[],
   fieldKeys: readonly string[],
   cursor = input.length,
   pills: readonly string[] = [],
@@ -337,29 +340,36 @@ export function suggestQuery(
     : left.ok && left.ast
       ? ['AND', 'OR', 'NOT']
       : ['NOT']
-  const states = ['state:online', 'state:offline', 'state:unknown']
-  const options = [
-    ...keywords,
-    ...states,
-    ...tags,
-    'is:up',
-    'is:down',
-    'is:unknown',
-    'is:managed',
-    'is:unmanaged',
-    'has:link',
-    'has:check',
-    ...fieldKeys.map((key) => `has:${key}`),
+  const options: Array<{ label: string; aliases?: string[]; allowExact?: boolean }> = [
+    ...keywords.map((label) => ({ label, allowExact: true })),
+    ...Object.keys(stateNames).map((state) => ({ label: `state:${state}`, aliases: [state] })),
+    ...tags.map(({ label, namespace, value, displayLabel }) => ({
+      label,
+      aliases: namespace === null ? undefined : [value, displayLabel ?? ''],
+    })),
+    ...[
+      'is:up',
+      'is:down',
+      'is:unknown',
+      'is:managed',
+      'is:unmanaged',
+      'has:link',
+      'has:check',
+      ...fieldKeys.map((key) => `has:${key}`),
+    ].map((label) => ({ label })),
   ]
   const seen = new Set<string>()
   const matches: string[] = []
-  for (const option of options) {
-    const lower = option.toLowerCase()
-    const prefixMatch = lower.startsWith(needle) && (lower !== needle || keywords.includes(option))
-    const stateAlias = states.includes(option) && lower.slice('state:'.length).startsWith(needle)
-    if (seen.has(lower) || (!prefixMatch && !stateAlias)) continue
+  for (const { label, aliases, allowExact } of options) {
+    const lower = label.toLowerCase()
+    if (seen.has(lower) || (lower === needle && !allowExact)) continue
+    if (
+      !lower.startsWith(needle) &&
+      !aliases?.some((alias) => alias.toLowerCase().startsWith(needle))
+    )
+      continue
     seen.add(lower)
-    matches.push(option)
+    matches.push(label)
     if (matches.length === 8) {
       break
     }

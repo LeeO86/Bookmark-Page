@@ -5,7 +5,7 @@ Ansible collection for a Bookmark-Page V2 server. The modules are GPL-3.0-or-lat
 Install from this repository:
 
 ```bash
-ansible-galaxy collection install "git+https://github.com/LeeO86/Bookmark-Page.git#/ansible_collections/leeo86/bookmarks,v2.6.0"
+ansible-galaxy collection install "git+https://github.com/LeeO86/Bookmark-Page.git#/ansible_collections/leeo86/bookmarks,v2.6.1"
 ```
 
 Every module accepts `api_url`, `api_token`, and `validate_certs`. The URL and token also come from `BOOKMARKS_API_URL` and `BOOKMARKS_API_TOKEN`.
@@ -17,7 +17,7 @@ explicit `secret_value`, and V1 import options for controller image supply, API
 delegation, split tag columns, overrides and managed checks. Existing arguments
 remain compatible. See the repository [Ansible guide](https://github.com/LeeO86/Bookmark-Page/blob/v2.4.2/docs/ansible.md).
 
-Collection 2.6.0 matches the application release with query pills and keyboard suggestions. Existing module arguments remain supported.
+Collection 2.6.1 matches the application release with query pills and keyboard suggestions. Existing module arguments remain supported.
 
 Version 2.4.2 adds bounded gzip/deflate favicon downloads with a compatible image
 Accept header. `entry_favicon` and the `favicon_image` lookup accept

@@ -481,6 +481,15 @@ use the same query language.
 Completion uses the token at the caret. Plain status words suggest the
 corresponding `state:` filter. `AND` and `OR` require a complete left expression
 in the current group, and `NOT` can introduce a term. Up and Down move the
-highlight, and Tab, Space and Enter accept the highlighted suggestion while
+highlight, and Tab and Enter accept the highlighted suggestion while
 the list is open. Escape dismisses it so a user can search for the literal
 word. Horizontal arrow keys edit the query while its input has focus.
+
+## 2026-12-05 — Keep Space for typing (2.6.1)
+
+Space inserts a separator in the query input. Accepting suggestions with
+Space turned ordinary phrases such as `on air` into filters while typing.
+Namespaced suggestions now match tag values and display labels, making
+overlap with entry names more common. Tab can accept the first suggestion.
+Enter accepts only after Up or Down has highlighted one, preserving the
+usual query and launcher behaviour for an ordinary search.
